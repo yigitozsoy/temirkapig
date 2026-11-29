@@ -34,6 +34,7 @@ S = {
     "section": ("Kesit", "Section"),
     "section_on": ("Kesit: ön yarı kaldırıldı", "Section: front half removed"),
     "explode": ("Patlat", "Explode"),
+    "play": ("Oynat", "Play"),
     "v_iso": ("İzometrik", "Isometric"),
     "v_front": ("Önden", "Front"),
     "v_top": ("Üstten", "Top"),

@@ -123,7 +123,7 @@ FLANGE = Calc(
         In("p", "p", ("iç basınç", "internal pressure"), "bar", 16, 0.1, 2000, 2, 1),
         In("Dc", "D_c", ("sızdırmazlık çapı", "seal diameter"), "mm", 200, 5, 5000, 1, 5),
         In("Db", "D_b", ("cıvata dairesi çapı", "bolt circle diameter"), "mm", 270, 10, 6000, 1, 5),
-        In("n", "n", ("cıvata sayısı", "number of bolts"), "", 8, 3, 64, 0, 1),
+        In("n", "n", ("cıvata sayısı", "number of bolts"), "", 12, 3, 64, 0, 1),
         In("d", "d", ("cıvata", "bolt"), "", 16, choices=SIZES),
         In("cls", "", ("kalite sınıfı", "property class"), "", 8.8, choices=CLASSES),
         In("lk", "l_k", ("sıkıştırma boyu", "clamp length"), "mm", 48, 2, 1000, 1, 2),
@@ -173,12 +173,11 @@ def _count(v):
     n = _ceil4(max(nc, ns))
     nmax = math.floor(circ / (3 * T.d))          # anahtar boşluğu: t ≥ 3d
     if n > nmax:
-        state = (f"Sığmıyor: en çok {nmax} adet M{T.d} girer, daha büyük cıvata seçin",
-                 f"Does not fit: at most {nmax} × M{T.d}, choose a larger bolt")
+        state = ("sığmıyor: büyük cıvata seçin", "does not fit: larger bolt")
     elif ns > nc:
-        state = ("Sayıyı sızdırmazlık (t ≤ 6d) belirliyor", "Count set by sealing (t ≤ 6d)")
+        state = ("sızdırmazlık (t ≤ 6d)", "sealing (t ≤ 6d)")
     else:
-        state = ("Sayıyı mukavemet belirliyor", "Count set by strength")
+        state = ("mukavemet", "strength")
     Fb = (1 + v["kr"]) * F / n
     return {
         "F": F / 1000, "Fem": Fem / 1000, "nc": nc, "ns": ns, "n": n, "nmax": nmax,
@@ -215,7 +214,7 @@ COUNT = Calc(
         Out("tmax", "t_max", ("en büyük aralık", "maximum pitch"), "mm", "6d"),
         Out("Fb", "F_max", ("cıvata başına en büyük kuvvet", "maximum force per bolt"), "kN", "(1 + k)·F / n"),
         Out("u", "", ("kullanma oranı", "utilisation"), "%", "F_max / F_em"),
-        Out("state", "", ("sonuç", "verdict")),
+        Out("state", "", ("sayıyı belirleyen", "governing")),
     ],
     fn=_count,
 )
@@ -247,7 +246,7 @@ SHEAR = Calc(
           "The load is carried by friction so the plates do not slip: F_p = S_k·F_Q / (μ·m·n). The bolt is not "
           "sheared; shear stress of a fitted bolt is given for comparison."),
     inputs=[
-        In("FQ", "F_Q", ("enine kuvvet", "transverse force"), "kN", 24, 0.01, 1e5, 2, 1),
+        In("FQ", "F_Q", ("enine kuvvet", "transverse force"), "kN", 12, 0.01, 1e5, 2, 1),
         In("n", "n", ("cıvata sayısı", "number of bolts"), "", 4, 1, 36, 0, 1),
         In("m", "m", ("sürtünme yüzeyi sayısı", "friction interfaces"), "", 1, 1, 4, 0, 1),
         In("mu", "μ", ("levhalar arası sürtünme", "plate friction"), "", 0.15, 0.05, 0.8, 3, 0.01),
@@ -281,8 +280,7 @@ def _torque(v):
     sig = F / T.As
     sigv = math.sqrt(sig ** 2 + 3 * tau ** 2)
     z = T.m / T.P                                                  # taşıyan diş sayısı
-    lock = (("Kendiliğinden çözülmez (φ < ρ')", "Self-locking (φ < ρ')") if phi < rho
-            else ("Kendiliğinden çözülür (φ ≥ ρ')", "Not self-locking (φ ≥ ρ')"))
+    lock = (("evet (φ < ρ')", "yes (φ < ρ')") if phi < rho else ("hayır (φ ≥ ρ')", "no (φ ≥ ρ')"))
     return {
         "P": T.P, "d2": T.d2, "phi": math.degrees(phi), "rho": math.degrees(rho), "lock": lock,
         "MG": mg / 1000, "MK": mk / 1000, "MA": ma / 1000, "Ms": ms / 1000,
@@ -312,7 +310,7 @@ TORQUE = Calc(
         Out("d2", "d₂", ("bölüm çapı", "pitch diameter"), "mm", "d − 0,6495·P"),
         Out("phi", "φ", ("helis açısı", "helix angle"), "°", "arctan(P / (π·d₂))"),
         Out("rho", "ρ'", ("eşdeğer sürtünme açısı", "equivalent friction angle"), "°", "arctan(μ_G / cos 30°)"),
-        Out("lock", "", ("kendiliğinden çözülme", "self-locking")),
+        Out("lock", "", ("kendiliğinden çözülmez mi", "self-locking")),
         Out("MG", "M_G", ("diş momenti", "thread torque"), "N·m", "F_ön·d₂/2·tan(φ + ρ')"),
         Out("MK", "M_K", ("baş altı momenti", "head torque"), "N·m", "F_ön·μ_K·D_km / 2"),
         Out("MA", "M_A", ("sıkma momenti", "tightening torque"), "N·m", "M_G + M_K"),

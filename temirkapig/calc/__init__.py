@@ -1,18 +1,19 @@
 """Dersler (modüller) ve hesap kataloğu. Yeni hesap: ilgili ders dosyasına Calc ekle, CALCS listesine gir."""
-from . import dynamics, elements, fluids, heat, strength, thermo
+from . import bolts, dynamics, fluids, gears, heat, strength, thermo
 from .base import Calc, CalcError, In, Out, fmt  # noqa: F401
 
 # kimlik, (Türkçe, English); sıra = sekme sırası
 MODULES = [
     ("thermo", ("Termodinamik", "Thermodynamics")),
     ("fluids", ("Akışkanlar mekaniği", "Fluid mechanics")),
-    ("elements", ("Makine elemanları", "Machine elements")),
+    ("gears", ("Dişliler", "Gears")),
+    ("bolts", ("Cıvata bağlantıları", "Bolted joints")),
     ("dynamics", ("Makine dinamiği", "Machine dynamics")),
     ("strength", ("Mukavemet", "Strength of materials")),
     ("heat", ("Isı transferi", "Heat transfer")),
 ]
 
-CALCS = thermo.CALCS + fluids.CALCS + elements.CALCS + dynamics.CALCS + strength.CALCS + heat.CALCS
+CALCS = thermo.CALCS + fluids.CALCS + gears.CALCS + bolts.CALCS + dynamics.CALCS + strength.CALCS + heat.CALCS
 BY_ID = {c.id: c for c in CALCS}
 
 

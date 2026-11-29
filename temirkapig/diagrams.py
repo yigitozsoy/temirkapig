@@ -36,8 +36,7 @@ class Ctx:
         return self.opts.get("axes", True)
 
     def val(self, key):
-        x = self.r.get(key, self.v.get(key))
-        return f"{fmt(x, self.is_tr)} {self.units.get(key, '')}".strip()
+        return self.calc.show(key, self.r.get(key, self.v.get(key)), self.is_tr)
 
     def lab(self, key):
         s = self.syms.get(key, "")
@@ -212,99 +211,6 @@ def _pol(cx, cy, r, deg):
 
 
 # ---------------------------------------------------------------- dişli çifti
-def _gear_path(cx, cy, z, m, s, alpha, phase):
-    rp = m * z / 2
-    ra, rf = rp + m, max(rp - 1.25 * m, 0.2 * rp)
-    p = math.pi * m
-    tg = math.tan(alpha)
-
-    def half(r):                       # dişin r yarıçapındaki yarım açısı (kremayer yaklaşımı)
-        t = p / 2 + 2 * (rp - r) * tg
-        t = min(max(t, 0.12 * m), p - 0.12 * m)
-        return t / (2 * r)
-
-    radii = [rf + (ra - rf) * k / 5 for k in range(6)]
-    pts = []
-    for k in range(z):
-        th = phase + 2 * math.pi * k / z
-        for r in radii:
-            pts.append((r, th - half(r)))
-        for r in reversed(radii):
-            pts.append((r, th + half(r)))
-        mid = th + math.pi / z
-        pts.append((rf, mid))
-    path = QPainterPath()
-    for i, (r, a) in enumerate(pts):
-        x, y = cx + r * s * math.cos(a), cy - r * s * math.sin(a)
-        path.moveTo(x, y) if i == 0 else path.lineTo(x, y)
-    path.closeSubpath()
-    return path
-
-
-def spur(ctx):
-    v, r = ctx.v, ctx.r
-    m, z1, z2 = v["m"], max(3, round(v["z1"])), max(3, round(v["z2"]))
-    al = math.radians(v["alpha"])
-    d1, d2, a = m * z1, m * z2, r["a"]
-    ra1, ra2 = d1 / 2 + m, d2 / 2 + m
-    s = min(840 / (ra1 + a + ra2), 450 / (2 * max(ra1, ra2)))
-    total = (ra1 + a + ra2) * s
-    c1x, cy = 500 - total / 2 + ra1 * s, 345
-    c2x = c1x + a * s
-
-    if ctx.axes:
-        ctx.line(c1x - ra1 * s - 30, cy, c2x + ra2 * s + 30, cy, kind="center")
-        for cx, ra in ((c1x, ra1), (c2x, ra2)):
-            ctx.line(cx, cy - ra * s - 25, cx, cy + ra * s + 25, kind="center")
-
-    for cx, z, key, ph in ((c1x, z1, ("da1", "df1"), 0.0), (c2x, z2, ("da2", "df2"), math.pi + math.pi / z2)):
-        body = _gear_path(cx, cy, z, m, s, al, ph)
-        ctx.path(body, None, "fill", "line")
-        rp = m * z / 2
-        hub = QPainterPath()
-        hub.addEllipse(QPointF(cx, cy), max(0.42 * (rp - 1.25 * m), 0.25 * rp) * s, max(0.42 * (rp - 1.25 * m), 0.25 * rp) * s)
-        ctx.path(hub, None, None, "faint")
-        bore = QPainterPath()
-        rb = max(0.16 * rp, 0.6 * m) * s
-        bore.addEllipse(QPointF(cx, cy), rb, rb)
-        ctx.path(bore, None, "bg", "line")
-        ctx.rect(cx - rb * 0.28, cy - rb - rb * 0.3, rb * 0.56, rb * 0.45, None, "line", "bg")
-
-    for cx, d, key in ((c1x, d1, "d1"), (c2x, d2, "d2")):
-        ctx.circle(cx, cy, d / 2 * s, key, "center")
-    for key, cx, d in (("da1", c1x, ra1 * 2), ("da2", c2x, ra2 * 2), ("df1", c1x, d1 - 2.5 * m), ("df2", c2x, d2 - 2.5 * m),
-                       ("db1", c1x, r["db1"]), ("db2", c2x, r["db2"])):
-        if ctx.on(key):
-            ctx.circle(cx, cy, d / 2 * s, key)
-    # adım: pinyon bölüm dairesinde iki diş arası yay
-    if ctx.on("p"):
-        arc = QPainterPath()
-        R = d1 / 2 * s
-        arc.arcMoveTo(QRectF(c1x - R, cy - R, 2 * R, 2 * R), 90 - 180 / z1)
-        arc.arcTo(QRectF(c1x - R, cy - R, 2 * R, 2 * R), 90 - 180 / z1, 360 / z1)
-        ctx.path(arc, "p", None)
-
-    # eksenler arası ölçüsü
-    yd = cy - max(ra1, ra2) * s - 28
-    ctx.ext(c1x, cy - ra1 * s - 6, c1x, yd - 6, "a")
-    ctx.ext(c2x, cy - ra2 * s - 6, c2x, yd - 6, "a")
-    ctx.dim(c1x, yd, c2x, yd, ctx.lab("a"), "a", side=-1)
-
-    R1, R2 = d1 / 2 * s, d2 / 2 * s
-    put = lambda key, cx, rr, deg, out: ctx.part(key, *_pol(cx, cy, rr, deg), *_pol(cx, cy, rr + out, deg))
-    put("d1", c1x, R1, 128, ra1 * s - R1 + 60)
-    put("da1", c1x, ra1 * s, 165, 55)
-    put("df1", c1x, (d1 / 2 - 1.25 * m) * s, 200, ra1 * s - (d1 / 2 - 1.25 * m) * s + 55)
-    put("db1", c1x, r["db1"] / 2 * s, 236, ra1 * s - r["db1"] / 2 * s + 55)
-    put("p", c1x, R1, 90, ra1 * s - R1 + 75)
-    put("d2", c2x, R2, 52, ra2 * s - R2 + 60)
-    put("da2", c2x, ra2 * s, 15, 55)
-    put("df2", c2x, (d2 / 2 - 1.25 * m) * s, -20, ra2 * s - (d2 / 2 - 1.25 * m) * s + 55)
-    put("db2", c2x, r["db2"] / 2 * s, -56, ra2 * s - r["db2"] / 2 * s + 55)
-    ctx.part("a", c1x + (c2x - c1x) * 0.3, yd, c1x + (c2x - c1x) * 0.3, yd - 42)
-
-
-# ---------------------------------------------------------------- boru
 def pipe(ctx):
     r = ctx.r
     x0, x1, yc, R, t = 110, 890, 300, 78, 16
@@ -649,7 +555,6 @@ def carnot(ctx):
 
 # anahtar sırası = numara sırası
 DIAGRAMS = {
-    "spur_pair": (spur, ["d1", "d2", "a", "da1", "da2", "df1", "df2", "db1", "db2", "p"]),
     "pipe_loss": (pipe, ["d", "L", "v", "dp", "eps", "q"]),
     "sdof": (sdof, ["m", "k", "c", "zeta", "wd"]),
     "beam_center": (beam, ["F", "R", "M", "delta", "theta", "sigma", "L"]),
@@ -658,5 +563,15 @@ DIAGRAMS = {
 }
 
 
+from .diagrams_bolts import BOLT_DIAGRAMS  # noqa: E402
+
+DIAGRAMS.update(BOLT_DIAGRAMS)
+
+
 def keys(cid):
-    return DIAGRAMS.get(cid, (None, []))[1]
+    """Numaralı parça anahtarları (numara = sıra): 2B çizimden ya da yalnız 3B'li hesapta Calc.parts'tan."""
+    if cid in DIAGRAMS:
+        return DIAGRAMS[cid][1]
+    from . import calc
+    c = calc.BY_ID.get(cid)
+    return [k for k, _n in c.parts] if c else []

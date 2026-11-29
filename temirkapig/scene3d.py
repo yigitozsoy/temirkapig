@@ -13,10 +13,10 @@ from .calc.base import fmt
 
 
 class Part3:
-    __slots__ = ("name", "mesh", "kind", "keys", "rel", "explode")
+    __slots__ = ("name", "mesh", "kind", "keys", "rel", "explode", "motion")
 
-    def __init__(self, name, mesh, kind="metal", keys=(), rel=(), explode=(0, 0, 0)):
-        self.name, self.mesh, self.kind = name, mesh, kind
+    def __init__(self, name, mesh, kind="metal", keys=(), rel=(), explode=(0, 0, 0), motion=None):
+        self.name, self.mesh, self.kind, self.motion = name, mesh, kind, motion   # motion(faz) -> (R 3×3, t)
         self.keys, self.rel = set(keys), set(rel)
         self.explode = np.asarray(explode, dtype=np.float32)
 
@@ -26,15 +26,16 @@ class Scene:
         self.calc, self.v, self.r, self.is_tr = calc, v, r, is_tr
         self.parts, self.lines, self.dims, self.texts, self.anchors = [], [], [], [], {}
         self.view = (-32.0, 20.0)                # varsayılan bakış (yaw, pitch)
+        self.info = {}                           # anahtar -> seçili parçanın büyük etiketi (yoksa S.lab)
         self.units = {i.key: i.unit for i in calc.inputs}
         self.units.update({o.key: o.unit for o in calc.outputs})
         self.syms = {i.key: i.sym for i in calc.inputs}
         self.syms.update({o.key: o.sym for o in calc.outputs})
 
     # -- tanım
-    def add(self, name, mesh, kind="metal", keys=(), rel=(), explode=(0, 0, 0)):
+    def add(self, name, mesh, kind="metal", keys=(), rel=(), explode=(0, 0, 0), motion=None):
         if mesh is not None and len(mesh.pos):
-            self.parts.append(Part3(name, mesh, kind, keys, rel, explode))
+            self.parts.append(Part3(name, mesh, kind, keys, rel, explode, motion))
 
     def line(self, pts, key=None, style="solid", follow=None, closed=False):
         self.lines.append((np.asarray(pts, float), key, style, follow, closed))
@@ -50,8 +51,7 @@ class Scene:
 
     # -- metin
     def val(self, key):
-        x = self.r.get(key, self.v.get(key))
-        return f"{fmt(x, self.is_tr)} {self.units.get(key, '')}".strip()
+        return self.calc.show(key, self.r.get(key, self.v.get(key)), self.is_tr)
 
     def lab(self, key):
         s = self.syms.get(key, "")
@@ -80,63 +80,6 @@ def _circle(c, r, z, n=144, a0=0.0, a1=2 * math.pi):
 def _pol(c, r, deg, z):
     a = math.radians(deg)
     return (c[0] + r * math.cos(a), c[1] + r * math.sin(a), z)
-
-
-# ---------------------------------------------------------------- dişli çifti
-def spur(S):
-    v, r = S.v, S.r
-    m, z1, z2, al = v["m"], max(3, round(v["z1"])), max(3, round(v["z2"])), v["alpha"]
-    d1, d2, a = m * z1, m * z2, r["a"]
-    ra1, ra2 = d1 / 2 + m, d2 / 2 + m
-    b = 8 * m
-    S.view = (-24.0, 16.0)
-    c1, c2 = (0.0, 0.0), (a, 0.0)
-    bore1, bore2 = max(0.2 * d1 / 2, 0.9 * m), max(0.16 * d2 / 2, 1.2 * m)
-    ex = 1.6 * b
-    pin = M.ring_extrude(M.gear_profile(z1, m, al), bore1, -b / 2, b / 2).moved((c1[0], c1[1], 0))
-    prof2 = M.gear_profile(z2, m, al)
-    ph = math.pi + math.pi / z2
-    cs, sn = math.cos(ph), math.sin(ph)
-    prof2 = [(x * cs - y * sn, x * sn + y * cs) for x, y in prof2]
-    gear = M.ring_extrude(prof2, bore2, -b / 2, b / 2).moved((c2[0], c2[1], 0))
-    S.add("pinion", pin, "metal", rel=("d1", "da1", "df1", "db1", "p"), explode=(-0.12 * a, 0, ex))
-    S.add("gear", gear, "metal", rel=("d2", "da2", "df2", "db2"), explode=(0.12 * a, 0, ex))
-    # mil ve göbek
-    S.add("shaft1", M.cylinder((c1[0], c1[1], -b * 2.2), (c1[0], c1[1], b * 1.2), bore1 * 0.98, 40), "dark",
-          explode=(-0.12 * a, 0, -0.6 * b))
-    S.add("shaft2", M.cylinder((c2[0], c2[1], -b * 2.2), (c2[0], c2[1], b * 1.2), bore2 * 0.98, 48), "dark",
-          explode=(0.12 * a, 0, -0.6 * b))
-    hub = max(bore2 * 1.9, bore2 + 2 * m)
-    if hub < d2 / 2 - 2.5 * m:
-        S.add("hub2", M.tube((c2[0], c2[1], b / 2), (c2[0], c2[1], b * 0.95), hub, bore2 * 0.99, 64), "metal",
-              rel=("d2",), explode=(0.12 * a, 0, ex))
-
-    zf = b / 2 + 0.02 * b                     # ön yüz: işaretler burada
-    S.line([(c1[0] - ra1 - 3 * m, 0, zf), (c2[0] + ra2 + 3 * m, 0, zf)], None, "center")
-    for c, ra, fol in ((c1, ra1, "pinion"), (c2, ra2, "gear")):
-        S.line([(c[0], -ra - 3 * m, zf), (c[0], ra + 3 * m, zf)], None, "center", follow=fol)
-    S.line(_circle(c1, d1 / 2, zf), "d1", "center", "pinion")
-    S.line(_circle(c2, d2 / 2, zf), "d2", "center", "gear")
-    for key, c, rr, fol in (("da1", c1, ra1, "pinion"), ("da2", c2, ra2, "gear"),
-                            ("df1", c1, d1 / 2 - 1.25 * m, "pinion"), ("df2", c2, d2 / 2 - 1.25 * m, "gear"),
-                            ("db1", c1, r["db1"] / 2, "pinion"), ("db2", c2, r["db2"] / 2, "gear")):
-        S.line(_circle(c, rr, zf), key, "hidden", fol)
-    S.line(_circle(c1, d1 / 2, zf, 24, math.pi / 2 - math.pi / z1, math.pi / 2 + math.pi / z1), "p", "hidden", "pinion")
-    yd = max(ra1, ra2) + 4 * m
-    S.dim((c1[0], yd, zf), (c2[0], yd, zf), S.lab("a"), "a")
-    for c, ra in ((c1, ra1), (c2, ra2)):
-        S.line([(c[0], ra + m, zf), (c[0], yd + m, zf)], "a", "ext")
-
-    S.anchor("d1", _pol(c1, d1 / 2, 128, zf), "pinion")
-    S.anchor("da1", _pol(c1, ra1, 165, zf), "pinion")
-    S.anchor("df1", _pol(c1, d1 / 2 - 1.25 * m, 205, zf), "pinion")
-    S.anchor("db1", _pol(c1, r["db1"] / 2, 240, zf), "pinion")
-    S.anchor("p", _pol(c1, d1 / 2, 90, zf), "pinion")
-    S.anchor("d2", _pol(c2, d2 / 2, 52, zf), "gear")
-    S.anchor("da2", _pol(c2, ra2, 15, zf), "gear")
-    S.anchor("df2", _pol(c2, d2 / 2 - 1.25 * m, -22, zf), "gear")
-    S.anchor("db2", _pol(c2, r["db2"] / 2, -58, zf), "gear")
-    S.anchor("a", (c1[0] + a * 0.3, yd, zf))
 
 
 # ---------------------------------------------------------------- boru
@@ -403,12 +346,20 @@ def carnot(S):
     S.anchor("cophp", (0, 230, rq), "qh")
 
 
-SCENES = {"spur_pair": spur, "pipe_loss": pipe, "sdof": sdof, "beam_center": beam, "plane_wall": wall,
+SCENES = {"pipe_loss": pipe, "sdof": sdof, "beam_center": beam, "plane_wall": wall,
           "carnot": carnot}
+
+
+from .scene3d_bolts import BOLT_SCENES  # noqa: E402
+
+SCENES.update(BOLT_SCENES)
 
 
 def build(calc, v, r, is_tr=True):
     """Sahneyi kurar; hesaplanamayan girdide None."""
+    if "planetary" not in SCENES:                 # dişli sahneleri ayrı dosyada (scene_gears.py)
+        from . import scene_gears
+        SCENES.update(scene_gears.SCENES)
     fn = SCENES.get(calc.id)
     if fn is None or not r:
         return None

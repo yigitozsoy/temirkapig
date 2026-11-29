@@ -74,6 +74,56 @@ def main():
         if got != want:
             fails.append(f"fmt {x}")
 
+    # cıvata bağlantıları (elle: M12 P=1,75 d2=10,863 s=18 dh=13,5; M16 A_s=157)
+    r = calc.BY_ID["bolt_torque"].run({"d": 12, "cls": 8.8, "Fon": 30, "muG": 0.14, "muK": 0.14})
+    check("cıvata φ", r["phi"], math.degrees(math.atan(1.75 / (math.pi * 10.863))))
+    check("cıvata ρ'", r["rho"], math.degrees(math.atan(0.14 / math.cos(math.radians(30)))))
+    check("cıvata M_K", r["MK"], 30000 * 0.14 * (18 + 13.5) / 4 / 1000)
+    check("cıvata R_e 8.8", r["Re"], 640)
+    r = calc.BY_ID["bolt_flange"].run({})
+    check("flanş F", r["F"], 1.6 * math.pi * 200 ** 2 / 4 / 1000)
+    check("flanş F_max = F_k + F_i", r["Fmax"], r["Fk"] + r["Fi"])
+    r = calc.BY_ID["bolt_count"].run({})
+    check("cıvata F_em", r["Fem"], 640 * 157 / (1.5 * 1.3) / 1000)
+    assert r["n"] % 4 == 0 and r["t"] <= r["tmax"] + 1e-9, r
+    r = calc.BY_ID["bolt_shear"].run({})
+    check("sürtünmeli F_ön", r["Fon"], 1.3 * 12 / (0.15 * 1 * 4))
+    assert calc.BY_ID["bolt_flange"].show("d", 16) == "M16" and calc.BY_ID["bolt_flange"].show("cls", 10.9) == "10.9"
+
+    # dişliler: yigitozsoy.net Tip 3 konik–helisel redüktör (8,5 kW, 990 d/dk, z 20/80 + 20/65, β 15°)
+    r = calc.BY_ID["reducer"].run(calc.BY_ID["reducer"].defaults())
+    check("redüktör M_d1", r["Md1"], 82.0, 1e-3)
+    check("redüktör M_d2", r["Md2"], 321.4, 1e-3)
+    check("redüktör M_d3", r["Md3"], 1023.8, 1e-3)
+    check("redüktör n₃", r["n3"], 76.15, 1e-3)
+    check("redüktör d_m1", r["dm1"], 70.30, 1e-3)
+    check("redüktör Rₑ", r["Re"], 164.92, 1e-3)
+    check("redüktör F_t1", r["Ft1"], 2332.8, 1e-3)
+    check("redüktör F_r1", r["Fr1"], 823.8, 1e-3)
+    check("redüktör F_t3", r["Ft3"], 6209.4, 1e-3)
+    check("redüktör F_r3", r["Fr3"], 2339.8, 1e-3)
+    check("redüktör F_a3", r["Fa3"], 1663.8, 1e-3)
+    check("redüktör a", r["a2"], 220, 1e-3)
+    r = calc.BY_ID["helical_pair"].run(calc.BY_ID["helical_pair"].defaults())
+    check("helisel d₁", r["d1"], 5 * 20 / math.cos(math.radians(15)))
+    check("helisel F_a = F_t·tan β", r["Fa"], r["Ft"] * math.tan(math.radians(15)))
+    r = calc.BY_ID["helical_pair"].run(dict(calc.BY_ID["helical_pair"].defaults(), hand=2))
+    check("ok dişli F_a", r["Fa"] + 1, 1)
+    r = calc.BY_ID["bevel_pair"].run(calc.BY_ID["bevel_pair"].defaults())
+    check("konik δ₁", r["delta1"], math.degrees(math.atan(20 / 80)))
+    r = calc.BY_ID["planetary"].run(calc.BY_ID["planetary"].defaults())
+    check("planet i (halka sabit)", r["i"], 1 + 60 / 24)
+    r = calc.BY_ID["planetary"].run(dict(calc.BY_ID["planetary"].defaults(), mode=1))
+    check("planet i (taşıyıcı sabit)", r["i"], -60 / 24)
+    r = calc.BY_ID["differential"].run(calc.BY_ID["differential"].defaults())
+    check("diferansiyel (n_sol + n_sağ)/2", (r["nL"] + r["nR"]) / 2, r["nc"])
+    r = calc.BY_ID["differential"].run(dict(calc.BY_ID["differential"].defaults(), R=0))
+    check("diferansiyel düz yol", r["nL"], r["nR"])
+    r = calc.BY_ID["gearbox"].run(dict(calc.BY_ID["gearbox"].defaults(), gear=3))
+    check("şanzıman 4. vites direkt", r["i"], 1)
+    r = calc.BY_ID["gearbox"].run(calc.BY_ID["gearbox"].defaults())
+    check("şanzıman 1. vites", r["i"], 31 / 19 * 37 / 13)
+
     # 3B sahneler: her numaralı parçanın bağlantı noktası olmalı, ağlar sonlu ve üçgen sayısı tam
     import numpy as np
     from temirkapig import diagrams as _dg
@@ -89,9 +139,30 @@ def main():
             assert np.isfinite(p.mesh.pos).all() and np.isfinite(p.mesh.nrm).all(), f"{c.id}/{p.name}"
         lo, hi = S.bounds()
         assert (hi - lo).max() > 0
-    S = scene3d.build(calc.BY_ID["spur_pair"], {"m": 2, "z1": 13, "z2": 97, "alpha": 25},
-                      calc.BY_ID["spur_pair"].run({"m": 2, "z1": 13, "z2": 97, "alpha": 25}))
+    sp = calc.BY_ID["spur_pair"]
+    v = dict(sp.defaults(), m=2, z1=13, z2=97, alpha=25)
+    S = scene3d.build(sp, v, sp.run(v))
     assert S is not None and len(S.parts) >= 4
+    for c in calc.in_module("gears"):                    # dönen parçalar: dönme matrisi dik, sonuç sonlu
+        v = c.defaults()
+        S = scene3d.build(c, v, c.run(v))
+        assert any(p.motion for p in S.parts), c.id
+        for p in S.parts:
+            if p.motion:
+                R, tt = p.motion(1.3)
+                assert np.allclose(R @ R.T, np.eye(3), atol=1e-9) and np.isfinite(tt).all(), f"{c.id}/{p.name}"
+    for hand in (0, 1, 2):
+        hc = calc.BY_ID["helical_pair"]
+        v = dict(hc.defaults(), hand=hand)
+        assert scene3d.build(hc, v, hc.run(v)) is not None
+    for mode in (0, 1, 2):
+        pc = calc.BY_ID["planetary"]
+        v = dict(pc.defaults(), mode=mode)
+        assert scene3d.build(pc, v, pc.run(v)) is not None
+    for g in range(5):
+        gc = calc.BY_ID["gearbox"]
+        v = dict(gc.defaults(), gear=g)
+        assert scene3d.build(gc, v, gc.run(v)) is not None
     print("ok   3B sahneler")
 
     # arayüz: her modül, her hesap kartı kurulabilmeli
@@ -109,11 +180,14 @@ def main():
         assert win.panel.calc is c
         assert all(lb.text() not in ("", "—") for lb in win.panel.vals.values()), c.id
         keys = diagrams.keys(c.id)
-        assert keys, f"{c.id}: çizim yok"
+        assert keys, f"{c.id}: numaralı parça yok"
         for k in keys:                                   # her numaralı parça seçilebilmeli ve çizimde yer almalı
             win.select(k)
-            win.canvas.grab()
-            assert k in [h[0] for h in win.canvas._hits], f"{c.id}: {k} çizimde yok"
+            if c.id in diagrams.DIAGRAMS:
+                win.canvas.grab()
+                assert k in [h[0] for h in win.canvas._hits], f"{c.id}: {k} çizimde yok"
+            else:
+                assert not win.mode_btns["2d"].isEnabled() and win.views.currentIndex() == 0, c.id
         win.select(None)
     win.show_calc("spur_pair")
     win.panel.spins["z2"].setValue(40)

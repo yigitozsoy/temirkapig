@@ -176,6 +176,12 @@ QComboBox#ViewCombo:hover {{ background: {c['surface_hover']}; }}
 QComboBox#ViewCombo::drop-down {{ border: none; width: 16px; }}
 QComboBox#ViewCombo QAbstractItemView {{ background: {panel}; border: 1px solid {c['divider']}; selection-background-color: {c['selected']};
                                           selection-color: {c['text']}; outline: 0; }}
+QComboBox#ChoiceBox {{ background: {c['input_bg']}; border: 1px solid {c['input_border']}; border-radius: 6px;
+                      padding: 0 8px; min-height: 28px; }}
+QComboBox#ChoiceBox:focus, QComboBox#ChoiceBox:hover {{ border-color: {h}; }}
+QComboBox#ChoiceBox::drop-down {{ border: none; width: 18px; }}
+QComboBox#ChoiceBox QAbstractItemView {{ background: {panel}; border: 1px solid {c['divider']}; selection-background-color: {c['selected']};
+                                         selection-color: {c['text']}; outline: 0; }}
 QDoubleSpinBox {{ background: {c['input_bg']}; border: 1px solid {c['input_border']}; border-radius: 6px;
                   padding: 0 8px; min-height: 28px; selection-background-color: {acc}; }}
 QDoubleSpinBox:focus {{ border-color: {h}; }}

@@ -16,7 +16,7 @@ from .config import asset, prefs
 from .i18n import is_tr, t, tr
 
 ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"'
-PREFIX = {"thermo": "TD", "fluids": "AK", "elements": "ME", "dynamics": "MD", "strength": "MK", "heat": "IT"}
+PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "dynamics": "MD", "strength": "MK", "heat": "IT"}
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 
@@ -28,9 +28,9 @@ def code(c):
 def _sym(s):
     """'d_a1' → d<sub>a1</sub> (sembollerde alt simge)."""
     if "_" not in s:
-        return html.escape(s)
+        return html.escape(s, quote=False)
     base, sub = s.split("_", 1)
-    return f"{html.escape(base)}<sub>{html.escape(sub)}</sub>"
+    return f"{html.escape(base, quote=False)}<sub>{html.escape(sub, quote=False)}</sub>"
 
 
 def _label(text, name=None, wrap=False):
@@ -71,6 +71,27 @@ class NumBox(QDoubleSpinBox):
         if dp in s:
             s = s.rstrip("0").rstrip(dp)
         return s
+
+
+class ChoiceBox(QComboBox):
+    """Seçmeli girdi (M16, 8.8): NumBox gibi value / setValue / valueChanged(float)."""
+    valueChanged = pyqtSignal(float)
+
+    def __init__(self, inp, tr_):
+        super().__init__()
+        self.setObjectName("ChoiceBox")
+        self.setFixedWidth(150)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._vals = [float(v) for v, _ in inp.choices]
+        for v, lab in inp.choices:
+            self.addItem(fmt(lab, tr_))
+        self.currentIndexChanged.connect(lambda i: self.valueChanged.emit(self._vals[i]) if i >= 0 else None)
+
+    def value(self):
+        return self._vals[self.currentIndex()]
+
+    def setValue(self, x):
+        self.setCurrentIndex(min(range(len(self._vals)), key=lambda i: abs(self._vals[i] - float(x))))
 
 
 # ------------------------------------------------------------------ tuval
@@ -215,14 +236,16 @@ class Row(QFrame):
         s = _label(_sym(o.sym), "Sym")
         s.setFixedWidth(46)
         lay.addWidget(s)
-        nm = _label(tr(o.name), "RowName")
+        nm = _label(tr(o.name), "RowName", wrap=True)          # uzun adlar paneli genişletmesin
+        nm.setMinimumWidth(40)
         nm.setToolTip(o.formula)
         lay.addWidget(nm, 1)
-        self.value = _label("—", "Value")
+        self.value = _label("—", "Value", wrap=True)            # metin sonuçları (karar) satıra sığsın
+        self.value.setMaximumWidth(150)
         self.value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.value)
         u = _label(o.unit, "Unit")
-        u.setFixedWidth(40)
+        u.setFixedWidth(48)
         lay.addWidget(u)
 
     def set_sel(self, on):
@@ -315,8 +338,18 @@ class Inspector(QFrame):
         for r, i in enumerate(c.inputs):
             nm = QLabel(html.escape(tr(i.name)))
             nm.setObjectName("InName")
+            nm.setWordWrap(True)
+            nm.setMinimumWidth(40)
             nm.setProperty("sel", False)
             nm.setToolTip(i.sym.replace("_", ""))
+            if i.choices:
+                sp = ChoiceBox(i, is_tr())
+                sp.setValue(values.get(i.key, i.default))
+                sp.valueChanged.connect(lambda val, k=i.key: self.changed.emit(k, val))
+                g.addWidget(nm, r, 0)
+                g.addWidget(sp, r, 1)
+                self.spins[i.key], self.in_labels[i.key] = sp, nm
+                continue
             sp = NumBox()
             sp.setLocale(loc)
             sp.setDecimals(i.dec)
@@ -498,6 +531,10 @@ class MainWindow(QMainWindow):
         self.btn_section = self._tool("\uE8C6", t("section"), checkable=True)
         self.btn_section.toggled.connect(lambda on: self.viewer.set_section(on))
         lay.addWidget(self.btn_section)
+        self.btn_play = self._tool("", t("play"), checkable=True)
+        self.btn_play.setChecked(bool(prefs.get("anim", True)))
+        self.btn_play.toggled.connect(self._play)
+        lay.addWidget(self.btn_play)
         lay.addSpacing(6)
         lay.addWidget(_divider(True))
         lay.addSpacing(6)
@@ -607,9 +644,10 @@ class MainWindow(QMainWindow):
                 self.tree_items[c.id] = ci
                 for n, key in enumerate(diagrams.keys(c.id), 1):
                     d = _defn(c, key)
-                    pi = QTreeWidgetItem([f"{CIRCLED[n - 1] if n <= len(CIRCLED) else n}  {tr(d.name) if d else key}", ""])
+                    nm = tr(c.part_name(key) or (d.name if d else key))
+                    pi = QTreeWidgetItem([f"{CIRCLED[n - 1] if n <= len(CIRCLED) else n}  {nm}", ""])
                     pi.setData(0, Qt.ItemDataRole.UserRole, ("part", c.id, key))
-                    pi.setToolTip(0, tr(d.name) if d else key)
+                    pi.setToolTip(0, nm)
                     pi.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                     ci.addChild(pi)
                     self.part_items[(c.id, key)] = pi
@@ -635,6 +673,7 @@ class MainWindow(QMainWindow):
         self.views = QStackedWidget()
         self.viewer = Viewer3D()
         self.viewer.set_opts(prefs.get("view") or {})
+        self.viewer.set_playing(bool(prefs.get("anim", True)))
         self.viewer.picked.connect(self.select)
         self.viewer.zoomed.connect(self._zoom_shown)
         self.canvas = Canvas()
@@ -748,6 +787,8 @@ class MainWindow(QMainWindow):
         self.st_left.setText(f"{tr(mod)}  ›  {tr(c.name)}  ·  {code(c)}")
         self.btn_back.setEnabled(self.hist_i > 0)
         self.btn_fwd.setEnabled(self.hist_i < len(self.hist) - 1)
+        self.mode_btns["2d"].setEnabled(cid in diagrams.DIAGRAMS)
+        self.set_mode(prefs.get("mode", "3d") if prefs.get("mode") in ("3d", "2d") else "3d", save=False)
         self.recompute()
         self.select(None)
 
@@ -773,8 +814,7 @@ class MainWindow(QMainWindow):
         units.update({i.key: i.unit for i in c.inputs})
         for key in diagrams.keys(c.id):
             x = self.result.get(key, self.values.get(key)) if self.result else None
-            txt = fmt(x, is_tr()) if x is not None else "—"
-            self.part_items[(c.id, key)].setText(1, f"{txt} {units.get(key, '')}".strip())
+            self.part_items[(c.id, key)].setText(1, c.show(key, x, is_tr()) if x is not None else "—")
 
     def on_value(self, key, val):
         self.values[key] = val
@@ -791,7 +831,8 @@ class MainWindow(QMainWindow):
         pi = self.part_items.get((self.cur.id, key)) if key else None
         self.tree.setCurrentItem(pi or self.tree_items[self.cur.id])
         d = _defn(self.cur, key) if key else None
-        self.st_sel.setText(f"{tr(d.name)}" if d else t("nothing_selected"))
+        pn = self.cur.part_name(key) if key else None
+        self.st_sel.setText(tr(pn) if pn else (tr(d.name) if d else t("nothing_selected")))
 
     def on_tree(self, item, _col):
         data = item.data(0, Qt.ItemDataRole.UserRole)
@@ -820,7 +861,8 @@ class MainWindow(QMainWindow):
         c = self.cur
         lines = [f"{tr(c.name)} ({code(c)})"]
         for i in c.inputs:
-            lines.append(f"{tr(i.name)}  {i.sym} = {fmt(self.values[i.key], is_tr(), 6)} {i.unit}".rstrip())
+            val = i.choice_label(self.values[i.key], is_tr()) or f"{fmt(self.values[i.key], is_tr(), 6)} {i.unit}"
+            lines.append(f"{tr(i.name)}  {i.sym + ' = ' if i.sym else ''}{val}".rstrip())
         lines.append("")
         for o in c.outputs:
             v = fmt(self.result.get(o.key), is_tr()) if self.result else "—"
@@ -839,12 +881,20 @@ class MainWindow(QMainWindow):
         self.canvas.update()
         self.viewer.set_opts(view)
 
-    def set_mode(self, mode):
-        prefs.set("mode", mode)
+    def _play(self, on):
+        prefs.set("anim", on)
+        self.viewer.set_playing(on)
+
+    def set_mode(self, mode, save=True):
+        if save:
+            prefs.set("mode", mode)
+        if self.cur is not None and self.cur.id not in diagrams.DIAGRAMS:
+            mode = "3d"                                   # yalnız 3B'si olan hesap (dişliler)
         is3d = mode == "3d"
         self.views.setCurrentIndex(0 if is3d else 1)
         self.mode_btns[mode].setChecked(True)
         self.btn_section.setEnabled(is3d)
+        self.btn_play.setEnabled(is3d)
         self.ex_box.setVisible(is3d)
         self.zbox.setVisible(not is3d)
         self.hint.setText(t("hint3d" if is3d else "hint"))

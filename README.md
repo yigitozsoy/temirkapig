@@ -6,7 +6,8 @@
 Makine mühendisliği ders hesapları için bir alet çantası: termodinamik, akışkanlar mekaniği, makine elemanları,
 makine dinamiği, mukavemet, ısı transferi. Her hesap numaralı parçalarıyla 3B olarak (döndür, patlat, kesit al) ya da
 2B teknik çizim olarak görünür; girdiyi değiştirdikçe model ve sonuçlar anında yenilenir. Bir parçayı çizimde, ağaçta
-ya da sonuç tablosunda seçince üçünde birden vurgulanır. "Sonuçları kopyala" girdi ve sonuçları metin olarak panoya alır.
+ya da sonuç tablosunda seçince üçünde birden vurgulanır. Dişliler gerçek evolvent profilli; "Oynat" ile çevrim
+oranlarına göre birbirine geçerek döner, malzeme ve kalite (DIN 3961) seçilerek mukavemet denetlenir. "Sonuçları kopyala" girdi ve sonuçları metin olarak panoya alır.
 
 tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ayarlanır.
 
@@ -16,7 +17,17 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 |---|---|
 | Termodinamik | Carnot çevrimi (verim, soğutma / ısı pompası etkinliği) |
 | Akışkanlar mekaniği | Boruda basınç kaybı (Reynolds, Darcy–Weisbach, Swamee–Jain) |
-| Makine elemanları | Düz dişli çifti boyutları (ISO 53 standart profil) |
+| Dişliler | Düz dişli çifti (ölçüler, kavrama oranı, kuvvetler, Akkurt yöntemiyle diş dibi ve Hertz yüzey mukavemeti) |
+| | Helisel dişli çifti (sağ / sol helis, ok dişli, eksenel kuvvet, eşdeğer diş sayısı) |
+| | Düz konik dişli çifti (bölüm konileri, koni mesafesi, kuvvetler) |
+| | Planet dişli takımı (Willis, üç çalışma biçimi, montaj ve komşuluk şartı) |
+| | Diferansiyel (son çevrim oranı, virajda tekerlek devirleri, satelitler) |
+| | Konik–helisel redüktör (iki kademe: devirler, momentler, dişli kuvvetleri) |
+| | Beş vitesli şanzıman (ara milli, senkromeçli; vites oranları, araç hızı) |
+| Cıvata bağlantıları | Öngerilmeli flanş cıvataları (kuvvet-uzama diyagramı, rijitlikler, eşdeğer gerilme, yorulma, sıkma momenti) |
+| | Gerekli cıvata sayısı (mukavemet, sızdırmazlık t ≤ 6d, anahtar boşluğu t ≥ 3d) |
+| | Enine yüklü sürtünmeli bağlantı (gerekli öngerilme) |
+| | Vida mekaniği ve sıkma momenti (kendiliğinden çözülmezlik, verim, yüzey basınçları) |
 | Makine dinamiği | Tek serbestlik dereceli titreşim (doğal frekans, sönüm oranı) |
 | Mukavemet | Basit mesnetli kiriş, ortada tekil yük |
 | Isı transferi | Düzlem duvarda iletim |

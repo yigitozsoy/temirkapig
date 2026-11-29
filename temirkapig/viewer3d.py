@@ -7,7 +7,9 @@ Sol sürükle: döndür · sağ / orta sürükle ya da Shift + sol: kaydır · t
 import math
 
 import numpy as np
-from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, pyqtSignal
+import time
+
+from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QMatrix4x4, QPainter, QPen, QSurfaceFormat, QVector3D
 from PyQt6.QtOpenGL import (QOpenGLBuffer, QOpenGLFramebufferObject, QOpenGLFramebufferObjectFormat, QOpenGLShader,
                             QOpenGLShaderProgram, QOpenGLVersionFunctionsFactory, QOpenGLVersionProfile, QOpenGLWindow)
@@ -29,14 +31,15 @@ attribute vec3 a_pos;
 attribute vec3 a_nrm;
 uniform mat4 u_mvp;
 uniform mat4 u_mv;
+uniform mat4 u_model;
 uniform vec3 u_off;
 varying vec3 v_n;
 varying vec3 v_p;
 varying vec3 v_w;
 void main() {
-    vec3 p = a_pos + u_off;
+    vec3 p = (u_model * vec4(a_pos, 1.0)).xyz + u_off;
     v_w = p;
-    v_n = (u_mv * vec4(a_nrm, 0.0)).xyz;
+    v_n = (u_mv * vec4((u_model * vec4(a_nrm, 0.0)).xyz, 0.0)).xyz;
     v_p = (u_mv * vec4(p, 1.0)).xyz;
     gl_Position = u_mvp * vec4(p, 1.0);
 }
@@ -72,7 +75,8 @@ LINE_STYLES = {"solid": (Qt.PenStyle.SolidLine, 1.6), "center": (Qt.PenStyle.Das
                "hidden": (Qt.PenStyle.DashLine, 1.0), "dash": (Qt.PenStyle.DashLine, 1.2),
                "thin": (Qt.PenStyle.SolidLine, 0.9), "thick": (Qt.PenStyle.SolidLine, 2.2),
                "curve": (Qt.PenStyle.SolidLine, 1.6), "needle": (Qt.PenStyle.SolidLine, 2.0),
-               "ext": (Qt.PenStyle.SolidLine, 0.7)}
+               "ext": (Qt.PenStyle.SolidLine, 0.7), "force": (Qt.PenStyle.SolidLine, 2.2)}
+SPEED = 1.6          # Oynat: giriş elemanının açısal hızı (rad/s, görsel)
 
 
 class Viewer3D(QWidget):
@@ -139,6 +143,12 @@ class _GLView(QOpenGLWindow):
         self._press = None
         self._moved = False
         self._hits = []
+        self.phase = 0.0
+        self.playing = False
+        self._t = None
+        self._timer = QTimer(self)
+        self._timer.setInterval(33)
+        self._timer.timeout.connect(self._tick)
 
     # ------------------------------------------------------------------ dış arayüz
     def set_scene(self, scene, calc_changed=False):
@@ -146,14 +156,62 @@ class _GLView(QOpenGLWindow):
         if scene is not None:
             lo, hi = scene.bounds()
             self.center = ((lo + hi) / 2).astype(np.float32)
-            self.radius = float(np.linalg.norm(hi - lo) / 2) or 1.0
+            self.radius = self._r0 = float(np.linalg.norm(hi - lo) / 2) or 1.0
+            ex = 0.0                                     # patlatma tam açıkken gereken yarıçap
+            for p in scene.parts:
+                plo, phi = p.mesh.pos.min(axis=0), p.mesh.pos.max(axis=0)
+                for corner in (plo, phi, np.array([plo[0], phi[1], plo[2]]), np.array([phi[0], plo[1], phi[2]])):
+                    ex = max(ex, float(np.linalg.norm(corner + p.explode - self.center)))
+            self._r1 = max(self._r0, ex * 1.08)
+            self.radius = self._r0 + (self._r1 - self._r0) * self.explode
         if calc_changed:
             self.yaw, self.pitch = scene.view if scene is not None else (self.DEF_YAW, self.DEF_PITCH)
             self.pan = QVector3D(0, 0, 0)
-            self.zoomf = 1.0
+            self.zoomf = getattr(scene, "zoom", 1.0) if scene is not None else 1.0
             self.zoomed.emit(self.zoomf)
         self._pending = scene
+        self._sync_timer()
         self.update()
+
+    def set_playing(self, on):
+        self.playing = bool(on)
+        self._t = None
+        self._sync_timer()
+
+    def _sync_timer(self):
+        moving = self.scene is not None and any(p.motion for p in self.scene.parts)
+        if self.playing and moving:
+            if not self._timer.isActive():
+                self._timer.start()
+        else:
+            self._timer.stop()
+
+    def _tick(self):
+        now = time.monotonic()
+        dt = 0.0 if self._t is None else min(0.1, now - self._t)
+        self._t = now
+        if not self.isExposed():
+            return
+        self.phase += SPEED * dt
+        self.update()
+
+    def _model(self, part):
+        """Parçanın o anki dönüşü (merkezlenmiş koordinatta): R, t."""
+        if part.motion is None or not self.phase:
+            return None
+        R, t = part.motion(self.phase)
+        c = self.center.astype(float)
+        return R, R @ c + t - c
+
+    @staticmethod
+    def _qmat(m):
+        q = QMatrix4x4()
+        if m is not None:
+            R, t = m
+            q = QMatrix4x4(float(R[0, 0]), float(R[0, 1]), float(R[0, 2]), float(t[0]),
+                           float(R[1, 0]), float(R[1, 1]), float(R[1, 2]), float(t[1]),
+                           float(R[2, 0]), float(R[2, 1]), float(R[2, 2]), float(t[2]), 0.0, 0.0, 0.0, 1.0)
+        return q
 
     def set_sel(self, key):
         self.sel = key
@@ -165,6 +223,8 @@ class _GLView(QOpenGLWindow):
 
     def set_explode(self, f):
         self.explode = max(0.0, min(1.0, f))
+        if self.scene is not None:
+            self.radius = self._r0 + (self._r1 - self._r0) * self.explode
         self.update()
 
     def set_section(self, on):
@@ -181,7 +241,7 @@ class _GLView(QOpenGLWindow):
 
     def fit(self):
         self.pan = QVector3D(0, 0, 0)
-        self.zoomf = 1.0
+        self.zoomf = getattr(self.scene, "zoom", 1.0) if self.scene is not None else 1.0
         self.zoomed.emit(self.zoomf)
         self.update()
 
@@ -227,7 +287,8 @@ class _GLView(QOpenGLWindow):
     # ------------------------------------------------------------------ renkler
     def _colors(self):
         dark = theme.is_dark()
-        base = {"metal": 0.60 if dark else 0.84, "dark": 0.40 if dark else 0.58, "light": 0.30 if dark else 0.93}
+        base = {"metal": 0.60 if dark else 0.84, "dark": 0.40 if dark else 0.58, "light": 0.30 if dark else 0.93,
+                "accent": 0.66 if dark else 0.80}
         h = QColor(theme.hl())
         hl = (h.redF(), h.greenF(), h.blueF())
         return base, hl
@@ -235,6 +296,8 @@ class _GLView(QOpenGLWindow):
     def _part_color(self, part, base, hl):
         g = base.get(part.kind, 0.8)
         c = (g, g, g)
+        if part.kind == "accent":                         # etkin güç yolu (şanzıman): vurguya çalan
+            c = tuple(g * 0.62 + x * 0.38 for x in hl)
         if self.sel is not None and self.sel in part.keys:
             c = hl
         elif self.sel is not None and self.sel in part.rel:
@@ -401,6 +464,7 @@ class _GLView(QOpenGLWindow):
         p.setUniformValue("u_mv", view)
         p.setUniformValue("u_clipon", 0)
         p.setUniformValue("u_off", QVector3D(0, 0, 0))
+        p.setUniformValue("u_model", QMatrix4x4())
         dark = theme.is_dark()
         if self.opts.get("axes", True) and self._grid is not None:
             gbuf, gn = self._grid
@@ -423,6 +487,7 @@ class _GLView(QOpenGLWindow):
             self._bind(p, bufs)
             off = part.explode * self.explode
             p.setUniformValue("u_off", QVector3D(float(off[0]), float(off[1]), float(off[2])))
+            p.setUniformValue("u_model", self._qmat(self._model(part)))
             p.setUniformValue("u_color", *[float(c) for c in self._part_color(part, base, hl)])
             gl.glDrawArrays(GL_TRIANGLES, 0, n)
         gl.glDisable(GL_POLYGON_OFFSET_FILL)
@@ -445,8 +510,16 @@ class _GLView(QOpenGLWindow):
         pv = proj * view
         c = self.center
 
+        parts = {p.name: p for p in self.scene.parts} if self.scene is not None else {}
+
         def scr(pt, follow=None):
-            q = np.asarray(pt, float) - c + self._offset(follow)
+            q = np.asarray(pt, float) - c
+            part = parts.get(follow)
+            if part is not None:
+                m = self._model(part)
+                if m is not None:
+                    q = m[0] @ q + m[1]
+            q = q + self._offset(follow)
             v = pv.map(QVector3D(float(q[0]), float(q[1]), float(q[2])))
             return QPointF((v.x() + 1) / 2 * W, (1 - v.y()) / 2 * H)
         return scr
@@ -467,7 +540,8 @@ class _GLView(QOpenGLWindow):
             if style in ("hidden", "ext") and not (on(key) or (dims and style == "ext")):
                 continue
             ps, w = LINE_STYLES.get(style, LINE_STYLES["solid"])
-            col = cols["hl"] if on(key) else (cols["faint"] if style in ("center", "ext", "hidden") else cols["ink"])
+            col = cols["hl"] if on(key) else (cols["faint"] if style in ("center", "ext", "hidden") else
+                                              cols["dim"] if style == "force" else cols["ink"])
             pen = QPen(col, w + (0.8 if on(key) else 0))
             pen.setStyle(Qt.PenStyle.SolidLine if on(key) and style == "hidden" else ps)
             qp.setPen(pen)
@@ -475,6 +549,8 @@ class _GLView(QOpenGLWindow):
             sp = [scr(x, follow) for x in pts]
             for a, b in zip(sp, sp[1:]):
                 qp.drawLine(a, b)
+            if style == "force" and len(sp) > 1:
+                overlay.head(qp, sp[-2], sp[-1], col, 11 if on(key) else 9)
         for p1, p2, text, key, follow in S.dims:
             if not (dims or on(key)):
                 continue
@@ -496,7 +572,9 @@ class _GLView(QOpenGLWindow):
         if self.sel in bub:
             a = dict(anchors)[self.sel]
             d = next((x for x in S.calc.inputs + S.calc.outputs if x.key == self.sel), None)
-            overlay.callout(qp, W, H, a, bub[self.sel], S.lab(self.sel), tr(d.name) if d else "", cols)
+            pn = S.calc.part_name(self.sel)
+            overlay.callout(qp, W, H, a, bub[self.sel], S.info.get(self.sel) or S.lab(self.sel),
+                            tr(pn) if pn else (tr(d.name) if d else ""), cols)
         if self.section:
             f = QFont("Segoe UI")
             f.setPointSizeF(8.5)
@@ -535,6 +613,7 @@ class _GLView(QOpenGLWindow):
                 self._bind(p, bufs)
                 off = part.explode * self.explode
                 p.setUniformValue("u_off", QVector3D(float(off[0]), float(off[1]), float(off[2])))
+                p.setUniformValue("u_model", self._qmat(self._model(part)))
                 k = i + 1
                 p.setUniformValue("u_color", (k & 255) / 255.0, ((k >> 8) & 255) / 255.0, 0.0, 1.0)
                 gl.glDrawArrays(GL_TRIANGLES, 0, n)

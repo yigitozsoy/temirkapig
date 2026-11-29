@@ -25,6 +25,13 @@ class In:
     hi: float = 1e9
     dec: int = 3
     step: float = 1.0
+    choices: tuple = ()          # ((değer, etiket), ...) verilirse açılır liste; etiket metin ya da (TR, EN)
+
+    def choice_label(self, x, tr=True):
+        if not self.choices:
+            return None
+        val, lab = min(self.choices, key=lambda c: abs(c[0] - x))
+        return fmt(lab, tr)
 
 
 @dataclass
@@ -46,6 +53,18 @@ class Calc:
     outputs: list
     fn: object = None
     refs: tuple = field(default_factory=tuple)
+    parts: list = field(default_factory=list)   # [(anahtar, (TR, EN)), ...]: numaralı parça adları (3B, ağaç)
+
+    def part_name(self, key):
+        return next((n for k, n in self.parts if k == key), None)
+
+    def show(self, key, x, tr=True):
+        """Değer + birim; seçmeli girdide etiket (M16, 8.8)."""
+        for i in self.inputs:
+            if i.key == key and i.choices:
+                return i.choice_label(x, tr)
+        unit = next((d.unit for d in self.inputs + self.outputs if d.key == key), "")
+        return f"{fmt(x, tr)} {unit}".strip()
 
     def defaults(self):
         return {i.key: i.default for i in self.inputs}
