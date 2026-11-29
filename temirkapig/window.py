@@ -16,7 +16,7 @@ from .config import asset, prefs
 from .i18n import is_tr, t, tr
 
 ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"'
-PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "dynamics": "MD", "strength": "MK", "heat": "IT"}
+PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "dynamics": "MD", "strength": "MK", "heat": "IT"}
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 
@@ -336,7 +336,7 @@ class Inspector(QFrame):
         loc.setNumberOptions(QLocale.NumberOption.OmitGroupSeparator)
         self.spins, self.in_labels = {}, {}
         for r, i in enumerate(c.inputs):
-            nm = QLabel(html.escape(tr(i.name)))
+            nm = QLabel(html.escape(tr(i.name), quote=False))
             nm.setObjectName("InName")
             nm.setWordWrap(True)
             nm.setMinimumWidth(40)

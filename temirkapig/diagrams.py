@@ -567,6 +567,12 @@ from .diagrams_bolts import BOLT_DIAGRAMS  # noqa: E402
 
 DIAGRAMS.update(BOLT_DIAGRAMS)
 
+from .diagrams_turbo import TURBO_DIAGRAMS  # noqa: E402
+from .diagrams_shafts import SHAFT_DIAGRAMS  # noqa: E402
+
+DIAGRAMS.update(TURBO_DIAGRAMS)
+DIAGRAMS.update(SHAFT_DIAGRAMS)
+
 
 def keys(cid):
     """Numaralı parça anahtarları (numara = sıra): 2B çizimden ya da yalnız 3B'li hesapta Calc.parts'tan."""

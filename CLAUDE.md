@@ -25,10 +25,15 @@ temirkapig/scene_gears.py dişli sahneleri: düz / helisel / konik çift, planet
                          parça `motion(faz) -> (R, t)` ile döner (viewer Oynat). Yalnız 3B: 2B çizimi yok, Çizim kapalı.
 temirkapig/diagrams.py   aynı hesapların 2B teknik çizimi ("Çizim" kipi)
 temirkapig/diagrams_bolts.py, scene3d_bolts.py  cıvata bağlantılarının 2B çizimleri ve 3B sahneleri (DIAGRAMS / SCENES'e eklenir)
+temirkapig/diagrams_turbo.py, scene3d_turbo.py  pompa / türbin: hız üçgenleri (triangle), H–Q eğrileri, NPSH, Pelton;
+                         scene3d_turbo ortak 3B yardımcıları da tutar (revolve, sphere, strip, spin, board_box)
+temirkapig/diagrams_shafts.py, scene3d_shafts.py  mil (yük + moment diyagramı), kritik devir, rulman (ball_bearing)
 temirkapig/overlay.py    2B ve 3B ortak işaretler: numaralı balon, seçili parçanın büyük etiketi, ölçü çizgisi, alt simgeli yazı
 temirkapig/calc/base.py  In / Out / Calc / CalcError, fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ)
 temirkapig/calc/bolts.py cıvata modülü (Akkurt ekolü: F_ön, F_i, F_k, c_c / c_p, Φ, kuvvet-uzama diyagramı); ISO 261 diş
                          tablosu THREADS, kalite sınıfı → R_m / R_e, Thread / tightening / stiffness yardımcıları
+temirkapig/calc/turbo.py pompa çarkı (Euler, Wiesner kayması), çalışma noktası (tek / paralel / seri), n_q ve NPSH, Pelton
+temirkapig/calc/shafts.py mil yorulması (Goodman, d_min), kritik devir (Rayleigh + Dunkerley), rulman ömrü (ISO 281, a₁)
 temirkapig/calc/*.py     her ders bir modül, CALCS listesi; calc/__init__.py MODULES sırası ve BY_ID
 temirkapig/theme.py      stil sayfası, ThemeManager.apply() (tamga_sync çağırır) → window.restyle()
 temirkapig/palette.py    tamga/palette.py'nin birebir kopyası

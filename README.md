@@ -11,12 +11,16 @@ oranlarına göre birbirine geçerek döner, malzeme ve kalite (DIN 3961) seçil
 
 tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ayarlanır.
 
-## Hesaplar (0.1)
+## Hesaplar (0.2)
 
 | Ders | Hesap |
 |---|---|
 | Termodinamik | Carnot çevrimi (verim, soğutma / ısı pompası etkinliği) |
 | Akışkanlar mekaniği | Boruda basınç kaybı (Reynolds, Darcy–Weisbach, Swamee–Jain) |
+| Pompa ve türbinler | Santrifüj pompa çarkı (giriş / çıkış hız üçgenleri, Euler denklemi, Wiesner kayması, güç) |
+| | Pompa çalışma noktası (pompa ve tesisat eğrileri, tek / paralel / seri bağlama) |
+| | Özgül hız ve kavitasyon (n_q, çark tipi, NPSH_mevcut / NPSH_gerekli) |
+| | Pelton türbini (jet ve kepçe hız üçgenleri, çark çapı, kepçe sayısı, güç) |
 | Dişliler | Düz dişli çifti (ölçüler, kavrama oranı, kuvvetler, Akkurt yöntemiyle diş dibi ve Hertz yüzey mukavemeti) |
 | | Helisel dişli çifti (sağ / sol helis, ok dişli, eksenel kuvvet, eşdeğer diş sayısı) |
 | | Düz konik dişli çifti (bölüm konileri, koni mesafesi, kuvvetler) |
@@ -28,6 +32,9 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 | | Gerekli cıvata sayısı (mukavemet, sızdırmazlık t ≤ 6d, anahtar boşluğu t ≥ 3d) |
 | | Enine yüklü sürtünmeli bağlantı (gerekli öngerilme) |
 | | Vida mekaniği ve sıkma momenti (kendiliğinden çözülmezlik, verim, yüzey basınçları) |
+| Mil ve rulmanlar | Mil yorulması (yatak tepkileri, eğilme + burulma, Goodman, en küçük çap) |
+| | Kritik devir (Rayleigh, Dunkerley; rijit / esnek mil) |
+| | Rulman ömrü (eşdeğer yük X / Y, L₁₀h, güvenilirlik a₁, statik güvenlik s₀) |
 | Makine dinamiği | Tek serbestlik dereceli titreşim (doğal frekans, sönüm oranı) |
 | Mukavemet | Basit mesnetli kiriş, ortada tekil yük |
 | Isı transferi | Düzlem duvarda iletim |

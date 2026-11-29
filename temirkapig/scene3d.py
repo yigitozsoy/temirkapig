@@ -353,6 +353,10 @@ SCENES = {"pipe_loss": pipe, "sdof": sdof, "beam_center": beam, "plane_wall": wa
 from .scene3d_bolts import BOLT_SCENES  # noqa: E402
 
 SCENES.update(BOLT_SCENES)
+from .scene3d_turbo import TURBO_SCENES  # noqa: E402
+from .scene3d_shafts import SHAFT_SCENES  # noqa: E402
+SCENES.update(TURBO_SCENES)
+SCENES.update(SHAFT_SCENES)
 
 
 def build(calc, v, r, is_tr=True):
