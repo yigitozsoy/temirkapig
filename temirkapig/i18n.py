@@ -1,0 +1,62 @@
+"""Arayüz metinleri: anahtar -> (Türkçe, English). Hesapların metinleri calc/ içinde kendi tanımlarında."""
+from .config import prefs
+
+S = {
+    "inputs": ("Girdiler", "Inputs"),
+    "results": ("Sonuçlar", "Results"),
+    "reset": ("Varsayılanlar", "Defaults"),
+    "copy": ("Sonuçları kopyala", "Copy results"),
+    "copied": ("Kopyalandı", "Copied"),
+    "invalid": ("Bu girdilerle hesaplanamıyor", "Can't be calculated with these inputs"),
+    "formula": ("formül", "formula"),
+    "reset": ("Varsayılanlar", "Defaults"),
+    "tab_calc": ("Hesap", "Calculation"),
+    "tab_formulas": ("Formüller", "Formulas"),
+    "quantity": ("Büyüklük", "Quantity"),
+    "value": ("Değer", "Value"),
+    "sidebar": ("Kenar çubuğu", "Sidebar"),
+    "back": ("Geri", "Back"),
+    "forward": ("İleri", "Forward"),
+    "view_numbers": ("Numaralar", "Numbers"),
+    "view_dims": ("Ölçüler", "Dimensions"),
+    "view_axes": ("Eksenler", "Centre lines"),
+    "search": ("Hesap ara", "Search calculations"),
+    "courses": ("Dersler", "Courses"),
+    "n_calcs": ("{n} hesap", "{n} calculations"),
+    "n_courses": ("ders", "courses"),
+    "zoom": ("Yakınlaştır", "Zoom"),
+    "fit": ("Sığdır", "Fit"),
+    "hint": ("Tekerlek: yakınlaştır · sürükle: kaydır · çift tık: sığdır",
+             "Wheel: zoom · drag: pan · double-click: fit"),
+    "si": ("SI birimleri", "SI units"),
+    "mode_3d": ("3B", "3D"),
+    "mode_2d": ("Çizim", "Drawing"),
+    "section": ("Kesit", "Section"),
+    "section_on": ("Kesit: ön yarı kaldırıldı", "Section: front half removed"),
+    "explode": ("Patlat", "Explode"),
+    "v_iso": ("İzometrik", "Isometric"),
+    "v_front": ("Önden", "Front"),
+    "v_top": ("Üstten", "Top"),
+    "v_side": ("Yandan", "Side"),
+    "hint3d": ("Sürükle: döndür · sağ tık sürükle: kaydır · tekerlek: yakınlaştır · çift tık: sığdır",
+               "Drag: orbit · right-drag: pan · wheel: zoom · double-click: fit"),
+    "no_gl": ("3B görünüm için OpenGL 2.1 gerekiyor", "3D view needs OpenGL 2.1"),
+    "nothing_selected": ("Parça seçili değil", "Nothing selected"),
+}
+
+
+def is_tr():
+    return prefs.get("language", "tr") != "en"
+
+
+def t(key, **kw):
+    v = S.get(key)
+    s = (v[0] if is_tr() else v[1]) if v else key
+    return s.format(**kw) if kw else s
+
+
+def tr(pair):
+    """(Türkçe, English) ikilisinden geçerli dildekini seçer."""
+    if isinstance(pair, (tuple, list)):
+        return pair[0] if is_tr() or len(pair) < 2 else pair[1]
+    return pair
