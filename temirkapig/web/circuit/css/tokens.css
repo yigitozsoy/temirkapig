@@ -1,0 +1,118 @@
+/* Tasarım belirteçleri — tüm sayfalarda ortak */
+:root {
+  /* Kişisel marka paleti (Kişisel Marka/Renkler/renkler.txt) */
+  --brand-zirh: #121210;   --brand-grafit: #1C1B18; --brand-celik: #36342D;
+  --brand-zeytin: #5A5F55; --brand-beton: #9C978B;  --brand-kirik-beyaz: #D3D1CA;
+  --brand-kirmizi: #C8282E; /* tek vurgu — ekranda bir kez, küçük yazıda değil */
+
+  --sand: var(--brand-kirik-beyaz); --sand-2: var(--brand-beton); --sand-3: var(--brand-kirik-beyaz);
+  --khaki: var(--brand-zeytin); --olive: var(--brand-zeytin); --olive-2: #4A4E46;
+  --navy: var(--brand-zeytin);  --navy-2: #6E7369; --navy-3: #8D9285;
+  --anthracite: var(--brand-grafit); --gun: #171714; --black: var(--brand-zirh);
+  --signal: var(--brand-kirmizi); --ok: #7C9068; --warn: #B8A46A; --bad: #D2484C;
+
+  --f-display: 'IBM Plex Sans', system-ui, sans-serif;
+  --f-gatwick: 'Archivo', 'IBM Plex Sans', system-ui, sans-serif;
+  --f-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --maxw: 1240px;
+  --gutter: 24px;
+  --header-h: 64px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+:root, [data-theme="dark"] {
+  --bg: var(--brand-zirh); --bg-2: var(--brand-grafit); --bg-3: #26251F; --bg-4: var(--brand-celik);
+  --line: var(--brand-celik); --line-2: #4F4D44;
+  --text: #EAE8E0; --text-2: #C8C5BC; --text-3: #A6A195;  /* yüksek kontrastlı koyu tema okunabilirliği */
+  --accent: var(--sand); --accent-ink: var(--brand-zirh);
+  --accent-2: var(--navy-3); --grid-op: .35;
+  --shadow: 0 10px 30px rgba(0,0,0,.35);
+  color-scheme: dark;
+
+  /* Kompozit Doku: Fabric004 2K karbonfiber dokuma, 45° çevrilmiş kesintisiz döşeme */
+  --composite-bg: var(--brand-zirh);
+  --composite-weave: url("../assets/images/tex/carbon-weave.jpg");
+  --composite-texture:
+    radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.10) 0%, transparent 72%),
+    var(--composite-weave);
+  --composite-size: 100% 100%, 110px 110px;
+  --composite-overlay: linear-gradient(90deg, rgba(18, 18, 16, 0.82) 0%, rgba(18, 18, 16, 0.45) 55%, transparent 100%);
+  --composite-border: 1px solid rgba(156, 151, 139, 0.25);
+  --composite-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+
+  /* Sayfa arkaplanı: 45° çapraz twill karbonfiber — kesintisiz (tile yok) */
+  --weave-op: .60;
+  --weave-size: auto;
+  --weave-texture:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.050) 0 1.4px, rgba(255,255,255,0) 1.4px 8px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.45) 0 1.4px, rgba(0,0,0,0) 1.4px 8px),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 16px, rgba(255,255,255,0) 16px 32px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.22) 0 16px, rgba(0,0,0,0) 16px 32px);
+}
+/* KIŞ: açık tema (data-theme="light") — çöl modu kaldırıldı, marka paletiyle uyumlu nötr açık zemin */
+[data-theme="light"] {
+  --bg: #F4F4F2; --bg-2: #FFFFFF; --bg-3: #E8E7E2; --bg-4: var(--brand-kirik-beyaz);
+  --line: var(--brand-kirik-beyaz); --line-2: var(--brand-beton);
+  --text: var(--brand-zirh); --text-2: var(--brand-celik); --text-3: var(--brand-zeytin);
+  --accent: var(--brand-zeytin); --accent-ink: #F4F4F2;
+  --ok: #4F6239;  /* açık zeminde "okundu" metni ≥4.5:1 */
+  --accent-2: var(--brand-zeytin); --grid-op: .38;
+  --shadow: 0 10px 30px rgba(18,18,16,.12);
+  color-scheme: light;
+
+  /* Kompozit Doku: Camfiber / Kırpılmış Cam Elyaf Mat (GFRP) */
+  --composite-bg: #F0F1EE;
+  --composite-texture:
+    repeating-linear-gradient(19deg, rgba(255,255,255,0.92) 0px, rgba(255,255,255,0.92) 1.2px, transparent 1.2px, transparent 15px),
+    repeating-linear-gradient(71deg, rgba(125,135,145,0.3) 0px, rgba(125,135,145,0.3) 1.5px, transparent 1.5px, transparent 21px),
+    repeating-linear-gradient(114deg, rgba(255,255,255,0.85) 0px, rgba(255,255,255,0.85) 1.2px, transparent 1.2px, transparent 18px),
+    repeating-linear-gradient(157deg, rgba(105,115,125,0.25) 0px, rgba(105,115,125,0.25) 1.4px, transparent 1.4px, transparent 26px),
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,0.55) 0%, rgba(225,228,232,0.85) 100%);
+  --composite-size: 100% 100%;
+  --composite-overlay: linear-gradient(90deg, rgba(240, 241, 238, 0.82) 0%, rgba(240, 241, 238, 0.4) 55%, transparent 100%);
+  --composite-border: 1px solid rgba(156, 151, 139, 0.4);
+  --composite-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 16px rgba(18, 18, 16, 0.06);
+
+  /* Sayfa arkaplanı: 45° çapraz dokuma (açık tema) — kesintisiz */
+  --weave-op: .42;
+  --weave-size: auto;
+  --weave-texture:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.70) 0 1.4px, rgba(255,255,255,0) 1.4px 8px),
+    repeating-linear-gradient(-45deg, rgba(54,52,45,.16) 0 1.4px, rgba(0,0,0,0) 1.4px 8px),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.40) 0 16px, rgba(255,255,255,0) 16px 32px),
+    repeating-linear-gradient(-45deg, rgba(54,52,45,.08) 0 16px, rgba(0,0,0,0) 16px 32px);
+}
+
+/* Malzeme sınıfına özel gerçek metalurjik renk tonları (mavi/neon yok, gerçek malzeme rengi) */
+:root { --mat-c: var(--accent); --mat-soft: color-mix(in srgb, var(--accent) 8%, transparent); }
+[data-mat="aluminum"]     { --mat-c: #5A5E63; --mat-soft: rgba(90, 94, 99, .10); }
+[data-mat="steel"]        { --mat-c: #3D4044; --mat-soft: rgba(61, 64, 68, .10); }
+[data-mat="titanium"]     { --mat-c: #6E6A63; --mat-soft: rgba(110, 106, 99, .10); }
+[data-mat="metal-am"]     { --mat-c: #4D5258; --mat-soft: rgba(77, 82, 88, .10); }
+[data-mat="elastomers"]   { --mat-c: #4A4644; --mat-soft: rgba(74, 70, 68, .10); }
+[data-mat="copper"]       { --mat-c: #A6522F; --mat-soft: rgba(166, 82, 47, .10); }
+[data-mat="brass"]        { --mat-c: #967725; --mat-soft: rgba(150, 119, 37, .10); }
+[data-mat="bronze"]       { --mat-c: #845938; --mat-soft: rgba(132, 89, 56, .10); }
+[data-mat="magnesium"]    { --mat-c: #64696C; --mat-soft: rgba(100, 105, 108, .10); }
+[data-mat="filaments"]    { --mat-c: #4F6239; --mat-soft: rgba(79, 98, 57, .10); }
+[data-mat="resins"]       { --mat-c: #52505A; --mat-soft: rgba(82, 80, 90, .10); }
+[data-mat="powders"]      { --mat-c: #6A5D4D; --mat-soft: rgba(106, 93, 77, .10); }
+[data-mat="cnc-polymers"] { --mat-c: #505854; --mat-soft: rgba(80, 88, 84, .10); }
+[data-mat="composites"]   { --mat-c: #9E312B; --mat-soft: rgba(158, 49, 43, .09); }
+
+[data-theme="dark"] [data-mat="aluminum"]     { --mat-c: #C4C9CE; --mat-soft: rgba(196, 201, 206, .12); }
+[data-theme="dark"] [data-mat="steel"]        { --mat-c: #A6ACB2; --mat-soft: rgba(166, 172, 178, .12); }
+[data-theme="dark"] [data-mat="titanium"]     { --mat-c: #C2BEB5; --mat-soft: rgba(194, 190, 181, .12); }
+[data-theme="dark"] [data-mat="metal-am"]     { --mat-c: #B0B6BC; --mat-soft: rgba(176, 182, 188, .12); }
+[data-theme="dark"] [data-mat="elastomers"]   { --mat-c: #B8B2AE; --mat-soft: rgba(184, 178, 174, .12); }
+[data-theme="dark"] [data-mat="copper"]       { --mat-c: #DF8A64; --mat-soft: rgba(223, 138, 100, .12); }
+[data-theme="dark"] [data-mat="brass"]        { --mat-c: #D5B662; --mat-soft: rgba(213, 182, 98, .12); }
+[data-theme="dark"] [data-mat="bronze"]       { --mat-c: #C4936B; --mat-soft: rgba(196, 147, 107, .12); }
+[data-theme="dark"] [data-mat="magnesium"]    { --mat-c: #B6BCC0; --mat-soft: rgba(182, 188, 192, .12); }
+[data-theme="dark"] [data-mat="filaments"]    { --mat-c: #9BB87E; --mat-soft: rgba(155, 184, 126, .12); }
+[data-theme="dark"] [data-mat="resins"]       { --mat-c: #B0AEB8; --mat-soft: rgba(176, 174, 184, .12); }
+[data-theme="dark"] [data-mat="powders"]      { --mat-c: #B8A994; --mat-soft: rgba(184, 169, 148, .12); }
+[data-theme="dark"] [data-mat="cnc-polymers"] { --mat-c: #A3ADA8; --mat-soft: rgba(163, 173, 168, .12); }
+[data-theme="dark"] [data-mat="composites"]   { --mat-c: #E0706A; --mat-soft: rgba(224, 112, 106, .12); }

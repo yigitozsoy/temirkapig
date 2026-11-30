@@ -1,0 +1,108 @@
+/* temir kapıg tasarım dili: düz yüzeyler, yuvarlak köşeler, Segoe UI, büyük harf / harf aralığı yok.
+   Renk değişkenleri uygulamadan <style id="tk-theme"> ile gelir (electro/page.py theme_css). */
+html, body { background: var(--bg) !important; }
+body { font-family: var(--f-body); font-size: 13px; -webkit-font-smoothing: antialiased; }
+body::before, body::after { display: none !important; }
+.dv { height: 100vh !important; }
+.dv * { letter-spacing: normal !important; text-transform: none !important; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-3); background-clip: padding-box; border: 2px solid transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* düğmeler */
+.btn-ico, .dv-tb .btn-ico { height: 30px; border: none !important; border-radius: 6px; background: transparent; color: var(--text);
+  font-family: var(--f-body); font-size: 12.5px; font-weight: 500; padding: 0 10px; gap: 6px; }
+.btn-ico:hover, .dv-tb .btn-ico:hover { background: var(--hover); color: var(--text); border: none; }
+.dv-tb .btn-ico.on, .btn-ico.on { background: var(--selected) !important; color: var(--text) !important; }
+.dv-tb .btn-ico.run.on { background: var(--accent) !important; color: var(--accent-ink) !important; }
+.dv-tb .sep { height: 20px; background: var(--line); }
+.dv-tb { background: var(--bg-2); padding: 7px 12px; gap: 4px; }
+.dv-tb label.ck { font-family: var(--f-body); font-size: 12.5px; color: var(--text-2); gap: 6px; }
+input[type=checkbox] { accent-color: var(--accent); }
+
+/* girdiler */
+.dv select, .dv input[type=text], .dv input[type=number], .dv input[type=search], .dv textarea, .dv-search,
+.prop-input, .prop-select {
+  background: var(--input-bg) !important; border: 1px solid var(--line-2) !important; border-radius: 6px !important;
+  color: var(--text) !important; font-family: var(--f-body) !important; font-size: 12.5px !important; outline: none; }
+.dv select:focus, .dv input:focus, .dv textarea:focus, .dv-search:focus { border-color: var(--accent) !important; box-shadow: none !important; }
+.dv-tb select { height: 30px; padding: 0 8px; }
+.dv-search { height: 32px; padding: 0 10px; }
+
+/* parça paleti */
+.dv-pal { background: var(--bg-2); }
+.dv-pal-n { font-family: var(--f-body); font-size: 11.5px; }
+.dv-cat > summary { font-family: var(--f-body); font-weight: 600; font-size: 12.5px; color: var(--text); border-bottom: none; padding: 8px 12px; border-radius: 6px; margin: 1px 6px; }
+.dv-cat > summary:hover { background: var(--hover); }
+.dv-cat > summary::before { color: var(--text-3); }
+.dv-cat > summary small { font-family: var(--f-body); font-size: 11px; }
+.dv-item { border: none !important; background: var(--bg-3); border-radius: 8px; }
+.dv-item:hover { background: var(--bg-4); }
+.dv-item b { font-family: var(--f-body); font-weight: 500; font-size: 11.5px; color: var(--text); }
+
+/* sağ panel */
+.dv-ins { background: var(--bg-2); }
+.dv-rtab { font-family: var(--f-body) !important; font-size: 12.5px !important; color: var(--text-2); }
+.dv-rtab.on { color: var(--text) !important; font-weight: 600; border-bottom-color: var(--accent) !important; }
+.ins-sec h3 { font-family: var(--f-body); font-size: 12px; font-weight: 600; color: var(--text-2); }
+.panel-section::before, .diagram-container::before { display: none !important; }
+.btn-code { border: none !important; border-radius: 6px !important; background: var(--bg-3) !important; color: var(--text) !important;
+  font-family: var(--f-body) !important; font-size: 12.5px !important; font-weight: 500; height: 30px; }
+.btn-code:hover { background: var(--bg-4) !important; color: var(--text) !important; transform: none !important; filter: none !important; }
+.btn-code.primary { background: var(--accent) !important; color: var(--accent-ink) !important; }
+.btn-code.danger:not(:disabled) { background: #c42b1c !important; color: #fff !important; }
+.dv-code-textarea, .dv-code-lines, .dv-serial-out { font-family: var(--f-mono) !important; }
+
+/* tuval */
+.dv-stage { background: var(--bg); }
+.dv-hint, .dv-status, .dv-warn { font-family: var(--f-body) !important; }
+.dv-zoom .btn-ico { background: var(--bg-3); }
+.dv-zoom .btn-ico:hover { background: var(--bg-4); }
+.dv-tip { border-radius: 6px; }
+
+/* gerçek kart bölümü (tk-bridge.js) */
+.tk-hw { margin: 10px 0 2px; padding: 10px; border-radius: 8px; background: var(--bg-3); display: flex; flex-direction: column; gap: 8px; }
+.tk-hw-h { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12.5px; color: var(--text); }
+.tk-hw-h small { font-weight: 400; color: var(--text-3); font-size: 11.5px; margin-left: auto; }
+.tk-hw-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tk-hw-row select { flex: 1; min-width: 120px; height: 30px; padding: 0 8px; }
+.tk-hw .btn-code { background: var(--bg-2) !important; }
+.tk-hw .btn-code:hover { background: var(--bg-4) !important; }
+.tk-hw .btn-code.primary { background: var(--accent) !important; }
+.tk-hw-msg { font-size: 12px; color: var(--text-2); line-height: 1.4; }
+.tk-hw-msg.ok { color: var(--text); }
+.tk-hw-msg.bad { color: #e5534b; }
+.tk-hw-log { margin: 0; max-height: 170px; overflow: auto; padding: 8px; border-radius: 6px; background: var(--input-bg);
+  font: 11px/1.45 var(--f-mono); color: var(--text-2); white-space: pre-wrap; word-break: break-all; display: none; }
+.tk-hw-log.on { display: block; }
+.tk-hw-send { display: none; gap: 6px; }
+.tk-hw-send.on { display: flex; }
+.tk-hw-send input { flex: 1; height: 28px; padding: 0 8px; }
+
+/* sağ panelde etiket / değer tabloları da arayüz yazı tipiyle; kod, satır numarası ve seri çıktı eşaralıklı */
+.dv-ins * { font-family: var(--f-body) !important; }
+.dv-ins .dv-code-editor-box, .dv-ins .dv-code-editor-box *, .dv-ins .dv-serial-out, .dv-ins .tk-hw-log,
+.dv-ins code, .dv-ins kbd { font-family: var(--f-mono) !important; }
+
+/* kod editörü ve seri monitör: tema renkleri (sitedeki sabit GitHub koyusu yerine) */
+.dv-code-panel, :root[data-theme="light"] .dv-code-panel { background: var(--bg-2) !important; }
+.dv-code-hdr, :root[data-theme="light"] .dv-code-hdr { background: var(--bg-2) !important; border-color: var(--line) !important; }
+.dv-code-editor-box, :root[data-theme="light"] .dv-code-editor-box { background: var(--input-bg) !important; color: var(--text) !important; border-color: var(--line) !important; }
+.dv-code-lines, :root[data-theme="light"] .dv-code-lines { white-space: pre; background: transparent !important; color: var(--text-3) !important; border-right: 1px solid var(--line) !important; }
+.dv-code-textarea, :root[data-theme="light"] .dv-code-textarea { color: var(--text) !important; caret-color: var(--accent) !important; }
+.dv-code-status, :root[data-theme="light"] .dv-code-status { background: var(--bg-2) !important; font-size: 12px !important; }
+.dv-serial-panel, :root[data-theme="light"] .dv-serial-panel { background: var(--input-bg) !important; color: var(--text) !important; border-color: var(--line) !important; }
+.dv-serial-hdr, :root[data-theme="light"] .dv-serial-hdr { background: var(--bg-2) !important; color: var(--text-2) !important; border-color: var(--line) !important; font-size: 12px !important; }
+.dv-serial-hdr button, :root[data-theme="light"] .dv-serial-hdr button { background: var(--bg-3) !important; border: none !important; color: var(--text) !important; border-radius: 6px !important; font-size: 12px !important; padding: 3px 10px !important; }
+.dv-serial-out { color: var(--text) !important; }
+.btn-code.danger:disabled, .btn-code:disabled { background: var(--bg-3) !important; color: var(--text-3) !important; opacity: .7; }
+:root[data-theme="light"] .btn-code { background: var(--bg-3) !important; color: var(--text) !important; }
+:root[data-theme="light"] .btn-code.primary { background: var(--accent) !important; color: var(--accent-ink) !important; }
+
+/* 3B düğmesi: diğer araç düğmeleri gibi */
+.btn-3d-toggle { background: transparent !important; color: var(--text) !important; border: none !important; box-shadow: none !important;
+  font-family: var(--f-body) !important; font-size: 12.5px !important; font-weight: 500 !important; height: 30px !important; min-height: 30px !important; padding: 0 10px !important; text-shadow: none !important; }
+.btn-3d-toggle:hover { background: var(--hover) !important; transform: none !important; }
+.btn-3d-toggle.active { background: var(--selected) !important; color: var(--text) !important; box-shadow: none !important; }

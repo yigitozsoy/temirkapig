@@ -60,6 +60,13 @@ temirkapig/calc/*.py     her ders bir modül, CALCS listesi; calc/__init__.py MO
 temirkapig/theme.py      stil sayfası, ThemeManager.apply() (tamga_sync çağırır) → window.restyle()
 temirkapig/palette.py    tamga/palette.py'nin birebir kopyası
 temirkapig/tamga_sync.py tamga/sync/tamga_sync.py'nin birebir kopyası (değiştirme; ana kopya tamga'da)
+temirkapig/electro/page.py   "Elektrik Elektronik" bölümü: web/circuit QWebEngineView'de (ilk gösterilişte kurulur), tema CSS
+                         değişkeni olarak (theme_css, <style id="tk-theme">), QWebChannel "tk" köprüsü, indirme → kaydet penceresi
+temirkapig/electro/flasher.py gerçek karta yükleme: PlatformIO Core (VS Code eklentisinin ~\.platformio\penv\Scripts\pio.exe),
+                         kart kimliği → platform/board (BOARDS), #include → lib_deps (LIBS), proje %LOCALAPPDATA%\temirkapig\pio\<board>
+temirkapig/web/circuit/  yigitozsoy.net devre aracının kopyası: js/sim/circuit-*.js, css/{tokens,tool-theme,circuit}.css, three.js
+                         SİTEDEN KOPYA, burada düzenleme (siteden yeniden kopyalanır). Bizim olanlar: calculators/index.html (site
+                         gövdesi, üst bar / core.js yok), css/tk.css (tasarım dili), js/tk-bridge.js ("Gerçek kart" bölümü)
 packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819D24-4297-4D6D-989A-E1E762DD083A} DEĞİŞTİRME),
                          make_meta.py, make_logo.py
 ```
@@ -90,6 +97,15 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
   İki harf neredeyse birbirinin aynası; işaret ayna simetrik kalmalı (döndürmeli / çarklı biçimler svastikaya benzer).
 - `logo.png` beyaz-saydam, arayüzde `theme.tinted` ile boyanır. `logo.ico` açık gri karo üstünde koyu işaret.
   `seal.png` mühür (halka + kiriş lento). Hepsi `python packaging/make_logo.py` ile.
+
+## Elektrik Elektronik
+- Siteden güncellemek: `js/sim/circuit-*.js` ve üç css'i kopyala; sayfa gövdesi değiştiyse `calculators/index.html`'i site
+  gövdesinden yeniden üret (`?v=` parametreleri, tool-shell.js ve core.js çıkar; qwebchannel.js + tk-bridge.js eklenir).
+- QtWebEngine QApplication'dan önce yüklenir ve AA_ShareOpenGLContexts gerekir (app.py). Kurulum ~100 MB büyür.
+- restyle() pencereyi yeniden kurar ama ElectroPage aynı nesne kalır (web görünümü yeniden yüklenmez); devre
+  localStorage'da (`%LOCALAPPDATA%\temirkapig\web`).
+- Yükleme sırasında seri monitör açıksa port kapatılır, bitince yeniden açılır (port meşgul hatası olmasın).
+- .ino olarak yazılır: PlatformIO fonksiyon bildirimlerini kendisi üretir. ESP32'de `Servo.h` → `ESP32Servo.h`.
 
 ## Test
 `python tests/smoke_test.py` (TEMIRKAPIG_DATA_DIR geçici klasöre, QT_QPA_PLATFORM=offscreen).

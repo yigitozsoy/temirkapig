@@ -5,16 +5,20 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 
-datas = [(os.path.join(ROOT, "temirkapig", "assets"), os.path.join("temirkapig", "assets"))]
+datas = [(os.path.join(ROOT, "temirkapig", "assets"), os.path.join("temirkapig", "assets")),
+         # Elektrik Elektronik sekmesi: devre aracının sayfası, betikleri, stilleri, three.js
+         (os.path.join(ROOT, "temirkapig", "web"), os.path.join("temirkapig", "web"))]
 d = os.path.join(ROOT, "temirkapig", "calc")
 hiddenimports = [f"temirkapig.calc.{f[:-3]}" for f in os.listdir(d) if f.endswith(".py") and f != "__init__.py"]
+hiddenimports += ["temirkapig.electro.page", "temirkapig.electro.flasher", "PyQt6.QtWebEngineWidgets",
+                  "PyQt6.QtWebEngineCore", "PyQt6.QtWebChannel", "PyQt6.QtSerialPort"]
 EXCLUDES = [
     "tkinter", "unittest", "pydoc", "test", "lib2to3", "matplotlib", "scipy", "pandas", "IPython", "PIL",
-    "pyflakes", "PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets", "PyQt6.QtWebChannel", "PyQt6.QtQml",
+    "pyflakes", "PyQt6.QtQml",
     "PyQt6.QtQuick", "PyQt6.QtQuickWidgets", "PyQt6.Qt3DCore", "PyQt6.QtBluetooth", "PyQt6.QtSql",
     "PyQt6.QtTest", "PyQt6.QtDesigner", "PyQt6.QtHelp", "PyQt6.QtPdf", "PyQt6.QtPdfWidgets",
     "PyQt6.QtPositioning", "PyQt6.QtSensors", "PyQt6.QtMultimedia", "PyQt6.QtSvg",
-    "PyQt6.QtSerialPort", "PyQt6.QtCharts", "PyQt6.QtOpenGLWidgets",
+    "PyQt6.QtCharts", "PyQt6.QtOpenGLWidgets",
 ]
 
 a = Analysis(

@@ -453,6 +453,8 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(980, 620)
         self.cur, self.sel, self.values, self.result, self.error = None, None, {}, {}, None
         self.hist, self.hist_i = [], -1
+        from .electro.page import ElectroPage
+        self.electro = ElectroPage()      # tema değişince build() yeniden kurar; web görünümü korunur
         self.build()
         last = prefs.get("last_calc")
         self.show_calc(last if last in calc.BY_ID else "spur_pair")
@@ -488,12 +490,16 @@ class MainWindow(QMainWindow):
         self.split.addWidget(self.inspector)
         self.split.setStretchFactor(1, 1)
         self.split.setSizes([270, 700, 340])
-        outer.addWidget(self.split, 1)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.split)
+        self.pages.addWidget(self.electro)
+        outer.addWidget(self.pages, 1)
         outer.addWidget(_divider())
         outer.addWidget(self._statusbar())
         self.side.setVisible(bool(prefs.get("sidebar", True)))
         self.setCentralWidget(root)
         self.set_mode(prefs.get("mode", "3d") if prefs.get("mode") in ("3d", "2d") else "3d")
+        self.set_section(prefs.get("section", "mech"), save=False)
 
     def _toolbar(self):
         bar = QFrame()
@@ -507,6 +513,18 @@ class MainWindow(QMainWindow):
         lay.addSpacing(6)
         lay.addWidget(_label("temir kapıg", "AppName"))
         lay.addSpacing(14)
+        self.sec_grp = QButtonGroup(bar)
+        self.sec_btns = {}
+        for sec, glyph in (("mech", ""), ("elec", "")):
+            sb = self._tool(glyph, t(f"sec_{sec}"), checkable=True)
+            self.sec_grp.addButton(sb)
+            sb.clicked.connect(lambda _c=False, s_=sec: self.set_section(s_))
+            lay.addWidget(sb)
+            self.sec_btns[sec] = sb
+        lay.addSpacing(6)
+        lay.addWidget(_divider(True))
+        lay.addSpacing(6)
+        self._tb_lay, self._tb_from = lay, lay.count()     # buradan sonrası yalnızca Makine bölümünde
         b = _icon_btn("", t("sidebar"))
         b.clicked.connect(self.toggle_sidebar)
         lay.addWidget(b)
@@ -929,6 +947,21 @@ class MainWindow(QMainWindow):
                 any_vis |= hit
             mi.setHidden(not any_vis)
 
+    def set_section(self, sec, save=True):
+        """Makine hesapları ya da Elektrik Elektronik (devre aracı)."""
+        sec = sec if sec in ("mech", "elec") else "mech"
+        mech = sec == "mech"
+        self.pages.setCurrentIndex(0 if mech else 1)
+        self.sec_btns[sec].setChecked(True)
+        for i in range(self._tb_from, self._tb_lay.count()):
+            w = self._tb_lay.itemAt(i).widget()
+            if w is not None:
+                w.setVisible(mech)
+        for w in (self.st_left, self.st_sel):
+            w.setVisible(mech)
+        if save:
+            prefs.set("section", sec)
+
     def keyPressEvent(self, e):
         if e.key() == Qt.Key.Key_Escape:
             self.select(None)
@@ -950,6 +983,7 @@ class MainWindow(QMainWindow):
         self.show_calc(cid, push=False)
         if sel:
             self.select(sel)
+        self.electro.restyle()
 
     def _dark_titlebar(self):
         try:
@@ -962,6 +996,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, e):
         g = self.geometry()
         prefs.set("window_geometry", [g.x(), g.y(), g.width(), g.height()])
+        self.electro.shutdown()
         super().closeEvent(e)
 
     def showEvent(self, e):

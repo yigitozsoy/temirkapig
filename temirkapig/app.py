@@ -28,6 +28,12 @@ def main():
     except Exception:
         pass
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    # QtWebEngine (Elektrik Elektronik sekmesi) QApplication'dan önce yüklenmeli; 3B görünümle GL bağlamı paylaşır
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+    try:
+        import PyQt6.QtWebEngineWidgets  # noqa: F401
+    except ImportError:
+        pass
     app = QApplication(sys.argv)
     app.setApplicationName("temir kapıg")
     if _already_running():

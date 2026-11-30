@@ -29,6 +29,8 @@ S = {
     "hint": ("Tekerlek: yakınlaştır · sürükle: kaydır · çift tık: sığdır",
              "Wheel: zoom · drag: pan · double-click: fit"),
     "si": ("SI birimleri", "SI units"),
+    "sec_mech": ("Makine", "Mechanical"),
+    "sec_elec": ("Elektrik Elektronik", "Electrical & Electronics"),
     "mode_3d": ("3B", "3D"),
     "mode_2d": ("Çizim", "Drawing"),
     "section": ("Kesit", "Section"),

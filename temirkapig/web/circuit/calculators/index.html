@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devre Tasarım ve Simülasyon</title>
+<!-- yigitozsoy.net/calculators/circuit-simulator.html'nin temir kapıg sürümü: site üst barı yok, tema uygulamadan -->
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/tool-theme.css">
+<link rel="stylesheet" href="../css/circuit.css">
+<link rel="stylesheet" href="../css/tk.css">
+<style id="tk-theme"></style>
+</head>
+<body class="dv-page" data-tool-title="Devre Tasarım ve Simülasyon" data-tool-std="MNA · NEWTON–RAPHSON · IEC 60062">
+  <div class="dv" id="dv">
+    <aside class="dv-pal" id="dv-pal" aria-label="Parça kütüphanesi">
+      <div class="dv-pal-h">
+        <input class="dv-search" id="dv-search" type="search" placeholder="Parça ara: hx711, esp32, 10k, röle…" autocomplete="off">
+        <div class="dv-pal-n" id="dv-pal-n"></div>
+      </div>
+      <div class="dv-pal-list" id="dv-pal-list"></div>
+    </aside>
+    <main class="dv-main">
+      <div class="dv-tb" id="dv-tb">
+        <button class="btn-ico only-m" data-act="pal" type="button">＋ Parçalar</button>
+        <button class="btn-ico run on" data-act="run" type="button" title="Simülasyonu durdur / başlat (Boşluk)">❚❚ Durdur</button>
+        <button class="btn-ico" data-act="reset" type="button" title="Zamanı sıfırla, kondansatörleri boşalt">↺ Sıfırla</button>
+        <select id="dv-speed" title="Simülasyon hızı (ağır çekim)">
+          <option value="0.01">×0,01</option><option value="0.1">×0,1</option><option value="0.25">×0,25</option><option value="0.5">×0,5</option><option value="1" selected>×1 gerçek zaman</option><option value="2">×2</option><option value="5">×5</option>
+        </select>
+        <select id="dv-dt" title="Zaman adımı" class="hide-m">
+          <option value="oto" selected>Adım: otomatik</option><option value="5e-6">5 µs</option><option value="1e-5">10 µs</option><option value="2e-5">20 µs</option><option value="5e-5">50 µs</option><option value="1e-4">100 µs</option><option value="2e-4">200 µs</option><option value="5e-4">500 µs</option><option value="1e-3">1 ms</option>
+        </select>
+        <span class="sep"></span>
+        <label class="ck"><input type="checkbox" id="dv-lbl" checked> V / A etiketleri</label>
+        <label class="ck"><input type="checkbox" id="dv-dots" checked> Akım akışı</label>
+        <label class="ck hide-m"><input type="checkbox" id="dv-snd" checked> Ses</label>
+        <span class="sep"></span>
+        <button class="btn-ico btn-3d-toggle" id="dv-btn-3d" type="button" title="3D Gerçekçi Görünüm / 2D Şema">🧊 3D Görünüm</button>
+        <span class="sep"></span>
+        <button class="btn-ico" data-act="undo" type="button" title="Geri al (Ctrl+Z)">↶</button>
+        <button class="btn-ico" data-act="redo" type="button" title="Yinele (Ctrl+Y)">↷</button>
+        <button class="btn-ico" data-act="rot" type="button" title="Seçiliyi döndür (R)">⟳ Döndür</button>
+        <button class="btn-ico" data-act="del" type="button" title="Seçiliyi sil (Delete)">✕ Sil</button>
+        <button class="btn-ico" data-act="fix" type="button" title="Yanan parçaları onar">✚ Hasarları onar</button>
+        <button class="btn-ico" data-act="organize-wires" id="dv-btn-organize" type="button" title="Kabloları Düzenle: Çakışmaları temizle, via noktalarını düzenle ve şematik olarak en okunabilir rotayı oluştur">⚡ Kabloları Düzenle</button>
+        <span class="sep"></span>
+        <select id="dv-ex" title="Örnek devreler"><option value="">Örnek devreler…</option></select>
+        <button class="btn-ico hide-m" data-act="new" type="button" title="Boş sayfa">Yeni</button>
+        <button class="btn-ico hide-m" data-act="save" type="button" title="Devreyi JSON dosyası olarak indir">⭳ Kaydet</button>
+        <button class="btn-ico hide-m" data-act="open" type="button" title="JSON devre dosyası aç">⭱ Aç</button>
+        <input type="file" id="dv-file" accept=".json,application/json" hidden>
+        <select id="dv-awg" title="Kablo kesiti (AWG)" class="hide-m">
+          <option value="14">AWG 14 (15 A)</option>
+          <option value="16">AWG 16 (10 A)</option>
+          <option value="18">AWG 18 (7 A)</option>
+          <option value="20">AWG 20 (5 A)</option>
+          <option value="22" selected>AWG 22 (3 A)</option>
+          <option value="24">AWG 24 (2 A)</option>
+          <option value="26">AWG 26 (1.3 A)</option>
+          <option value="28">AWG 28 (0.8 A)</option>
+          <option value="30">AWG 30 (0.5 A)</option>
+        </select>
+        <button class="btn-ico" data-act="code" type="button" id="dv-btn-code" title="Kod Editörünü Aç/Kapat">⌨ Kod</button>
+        <button class="btn-ico only-m" data-act="ins" type="button">Özellikler</button>
+      </div>
+      <div class="dv-stage" id="dv-stage">
+        <svg id="dv-svg" xmlns="http://www.w3.org/2000/svg" aria-label="Devre çizim alanı">
+          <defs>
+            <pattern id="dv-grid" width="10" height="10" patternUnits="userSpaceOnUse"><circle class="dv-grid-dot" cx="0.5" cy="0.5" r="0.7"/></pattern>
+            <pattern id="dv-grid2" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="var(--line)" stroke-width=".6"/></pattern>
+          </defs>
+          <g id="dv-world">
+            <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#dv-grid)"/>
+            <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#dv-grid2)" opacity=".7"/>
+            <g id="L-wires"></g><g id="L-parts"></g><g id="L-over"></g>
+          </g>
+        </svg>
+        <div id="dv-3d-container" class="dv-3d-container" style="display:none;">
+          <div class="dv-3d-hud" id="dv-3d-hud">
+            <div class="dv-3d-hud-group">
+              <button class="dv-3d-hud-btn active" id="dv-3d-btn-iso" type="button" title="İzometrik Görünüm">📐 İzometrik</button>
+              <button class="dv-3d-hud-btn" id="dv-3d-btn-top" type="button" title="Kuşbakışı / Üstten Görünüm">⬆ Üstten</button>
+              <button class="dv-3d-hud-btn" id="dv-3d-btn-front" type="button" title="Önden Görünüm">⏹ Önden</button>
+              <button class="dv-3d-hud-btn" id="dv-3d-btn-orbit" type="button" title="Serbest Yörünge Modu">🔄 Serbest</button>
+              <button class="dv-3d-hud-btn" id="dv-3d-btn-reset" type="button" title="Devreyi Sığdır / Görünümü Sıfırla">↺ Sığdır</button>
+            </div>
+            <div class="dv-3d-hud-group">
+              <button class="dv-3d-hud-btn" id="dv-3d-btn-grid" type="button" title="Kılavuz Izgarayı Aç/Kapat">⊞ Kılavuz</button>
+              <button class="dv-3d-hud-btn" id="dv-3d-btn-shadows" type="button" title="Gölgeleri Aç/Kapat">☀ Gölgeler</button>
+              <button class="dv-3d-hud-btn" id="dv-3d-btn-organize-wires" type="button" title="3D Kabloları Düzenle: Yay yüksekliklerini ve yanal yayılımı optimize et">⚡ Kabloları Düzenle</button>
+            </div>
+          </div>
+          <div class="dv-3d-info" id="dv-3d-info">
+            <div class="dv-3d-info-title">⚡ 3D Elektronik Masası</div>
+            <div class="dv-3d-info-help">Sol Tık: Döndür · Sağ Tık: Kaydır · Tekerlek: Yakınlaştır</div>
+          </div>
+          <div class="dv-3d-pin-tip" id="dv-3d-pin-tip" style="display:none;"></div>
+        </div>
+        <div class="dv-tip" id="dv-tip"></div>
+        <div class="dv-hint" id="dv-hint">Soldan parçayı sürükleyip bırakın · Kablo için bir pine tıklayın, (isteğe bağlı) boş yerlere tıklayarak kıvrım verin, hedef pine tıklayın · <kbd>R</kbd> döndür · <kbd>Del</kbd> sil · tekerlek yakınlaştırır, boş alanı sürüklemek kaydırır</div>
+        <div class="dv-zoom"><button class="btn-ico" data-act="zin" type="button" aria-label="Yakınlaştır">＋</button><button class="btn-ico" data-act="zout" type="button" aria-label="Uzaklaştır">−</button><button class="btn-ico" data-act="fit" type="button" aria-label="Devreyi sığdır">⤢</button></div>
+      </div>
+      <div class="dv-warn" id="dv-warn"></div>
+      <div class="dv-status" id="dv-status"></div>
+    </main>
+    <aside class="dv-ins" id="dv-ins" aria-label="Özellikler ve Kod Editörü">
+      <div class="dv-rtabs" id="dv-rtabs">
+        <button type="button" class="dv-rtab on" id="rtab-ins" data-tab="ins" title="Parça ve Kablo Özellikleri">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Özellikler</span>
+        </button>
+        <button type="button" class="dv-rtab" id="rtab-code" data-tab="code" title="Arduino / C++ Kod Editörü">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>Kod Editörü</span>
+          <span class="dv-code-badge" id="dv-code-badge"></span>
+        </button>
+        <button type="button" class="dv-rtab-btn" id="dv-rtab-expand" title="Paneli genişlet / daralt">⛶</button>
+        <button type="button" class="dv-rtab-btn dv-rtab-close" id="dv-rtab-close" title="Paneli kapat">✕</button>
+      </div>
+      <div class="dv-tab-pane on" id="dv-pane-ins">
+        <div id="dv-ins-body"></div>
+      </div>
+      <div class="dv-tab-pane" id="dv-pane-code" style="display:none;">
+        <div class="dv-code-panel" id="dv-code-panel"></div>
+      </div>
+    </aside>
+  </div>
+  <script src="../assets/vendor/three/three.min.js"></script>
+  <script src="../assets/vendor/three/OrbitControls.js"></script>
+  <script src="../assets/vendor/three/GLTFLoader.js"></script>
+  <script src="../js/sim/circuit-solver.js"></script>
+  <script src="../js/sim/circuit-parts-basic.js"></script>
+  <script src="../js/sim/circuit-parts-modules.js"></script>
+  <script src="../js/sim/circuit-parts-boards.js"></script>
+  <script src="../js/sim/circuit-parts-motors.js"></script>
+  <script src="../js/sim/circuit-code-runner.js"></script>
+  <script src="../js/sim/circuit-engine.js"></script>
+  <script src="../js/sim/circuit-editor.js"></script>
+  <!-- 3D Görselleştirme Modülleri -->
+  <script src="../js/sim/circuit-3d-scene.js"></script>
+  <script src="../js/sim/circuit-3d-wires.js"></script>
+  <script src="../js/sim/circuit-3d-interact.js"></script>
+  <script src="../js/sim/circuit-3d-boards.js"></script>
+  <script src="../js/sim/circuit-3d-motors.js"></script>
+  <script src="../js/sim/circuit-3d-power.js"></script>
+  <script src="../js/sim/circuit-3d-displays.js"></script>
+  <script src="../js/sim/circuit-3d-passives.js"></script>
+  <script src="../js/sim/circuit-3d-sensors.js"></script>
+  <script src="../js/sim/circuit-3d-switches.js"></script>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="../js/tk-bridge.js"></script>
+</body>
+</html>

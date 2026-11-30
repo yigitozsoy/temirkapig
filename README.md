@@ -57,6 +57,13 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 | | Psikrometrik diyagram (özgül nem, entalpi, çiğ noktası, yaş termometre) |
 | Malzemeler | Çelik kütüphanesi (85 çelik ve dökme demir: dayanım, uzama, sertlik, fiziksel özellikler, kaynak / korozyon) |
 
+## Elektrik Elektronik
+
+Üstteki **Elektrik Elektronik** sekmesi [yigitozsoy.net](https://yigitozsoy.net)'teki devre tasarım ve simülasyon aracını
+uygulamanın içinde açar: Arduino, ESP32/ESP8266, STM32 ve Pico kartları, 200'ü aşkın parça, canlı DC/geçici rejim
+simülasyonu, 3B masa görünümü ve kod editörü. Kod editöründeki **Gerçek kart** bölümü skeçi PlatformIO ile derleyip USB'deki
+karta yükler ve seri monitörü açar. PlatformIO için VS Code'daki PlatformIO eklentisinin kurulu olması yeterli.
+
 ## Çalıştırma
 
 Windows 10/11 64-bit, Python 3.11+.

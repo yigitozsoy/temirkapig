@@ -1,0 +1,138 @@
+/* =====================================================================
+   Araç sayfaları için ortak tema katmanı — her araç CSS'inden SONRA yüklenir.
+   Eski değişkenleri yeni palete bağlar, ortak bileşenleri yeniden biçimlendirir.
+   ===================================================================== */
+:root, :root[data-theme="dark"] {
+  --color-bg-primary: #121210; --color-bg-secondary: #1C1B18; --color-bg-tertiary: #26251F; --color-bg-elevated: #1C1B18;
+  --color-card-bg: #1C1B18; --color-card-hover: #26251F;
+  --color-text-primary: #D3D1CA; --color-text-secondary: #B6B3AA; --color-text-muted: #9C978B; --color-text-tertiary: #9C978B;
+  --color-accent: #D3D1CA; --color-accent-dark: #9C978B; --color-accent-light: #E2E0DA; --color-accent-hover: #E2E0DA;
+  --color-accent-blue: #8D9285; --color-accent-blue-dark: #5A5F55;
+  --color-border: #36342D; --color-border-light: #4A4840;
+  --color-pitch: #7C9068; --color-reaction: #8D9285;
+  --font-body: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); --font-heading: var(--f-display, 'Archivo', sans-serif); --font-mono: var(--f-mono, 'IBM Plex Mono', monospace);
+  --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0;
+  --shadow-sm: none; --shadow-md: 0 8px 24px rgba(0,0,0,.3); --shadow-glow: none;
+}
+:root[data-theme="light"] {
+  --color-bg-primary: #F4F4F2; --color-bg-secondary: #FFFFFF; --color-bg-tertiary: #E8E7E2; --color-bg-elevated: #FFFFFF;
+  --color-card-bg: #FFFFFF; --color-card-hover: #E8E7E2;
+  --color-text-primary: #121210; --color-text-secondary: #36342D; --color-text-muted: #5A5F55; --color-text-tertiary: #5A5F55;
+  --color-accent: #5A5F55; --color-accent-dark: #36342D; --color-accent-light: #6E7369; --color-accent-hover: #6E7369;
+  --color-accent-blue: #5A5F55; --color-accent-blue-dark: #36342D;
+  --color-border: #D3D1CA; --color-border-light: #9C978B;
+  --color-pitch: #4F6239; --color-reaction: #5A5F55;
+}
+
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 10%, transparent 75%); mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 10%, transparent 75%); }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--f-display); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; color: var(--text); text-decoration: none; }
+.brand-mark { border: 2px solid var(--accent); color: var(--accent); display: grid; place-items: center; clip-path: polygon(0 0, 100% 0, 100% 70%, 70% 100%, 0 100%); }
+.btn-ico { height: 32px; min-width: 32px; padding: 0 10px; border: 1px solid var(--line-2); background: transparent; color: var(--text-2); font-family: var(--f-mono); font-size: .7rem; cursor: pointer; letter-spacing: .06em; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all .2s; }
+.btn-ico:hover { border-color: var(--accent); color: var(--accent); }
+.btn-ico svg { width: 14px; height: 14px; }
+.tool-bar a { color: inherit; text-decoration: none; }
+body { background: var(--bg) !important; color: var(--text); font-family: var(--f-body); }
+body::before { opacity: .22; }
+
+/* ---------- yeni üst bar ---------- */
+.tool-bar { position: sticky; top: 0; z-index: 120; height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 20px;
+  background: var(--bg); border-bottom: 1px solid var(--line); }
+.tool-bar .brand { font-size: 1.05rem; }
+.tool-bar .brand-mark { width: 24px; height: 24px; font-size: .64rem; }
+.tool-bar .crumb { font-family: var(--f-mono); font-size: .7rem; color: var(--text-3); letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tool-bar .crumb a:hover { color: var(--accent); }
+.tool-bar h1 { margin: 0; line-height: 1.1; color: var(--text); font-family: var(--f-display); font-weight: 800; font-size: 1.2rem; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tool-bar .tb-sp { flex: 1; }
+.tool-bar .std { font-family: var(--f-mono); font-size: .66rem; color: var(--text-3); letter-spacing: .06em; border: 1px solid var(--line-2); padding: 3px 8px; white-space: nowrap; }
+.tool-menu { position: relative; }
+.tool-menu-list { position: absolute; right: 0; top: 42px; width: 280px; background: var(--bg-2); border: 1px solid var(--line-2); box-shadow: var(--shadow); display: none; max-height: 70vh; overflow-y: auto; }
+.tool-menu.on .tool-menu-list { display: block; }
+.tool-menu-list a { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px dashed var(--line); font-family: var(--f-display); font-weight: 600; font-size: .98rem; letter-spacing: .03em; color: var(--text-2); }
+.tool-menu-list .tm-h { padding: 8px 14px 6px; font-family: var(--f-mono); font-size: .64rem; letter-spacing: .14em; color: var(--text-3); background: var(--bg-3); }
+.tool-menu-list a:hover, .tool-menu-list a.cur { color: var(--text); background: var(--bg-3); }
+.tool-menu-list a svg { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+@media (max-width: 800px) { .tool-bar .crumb, .tool-bar .std { display: none; } .tool-bar h1 { margin: 0; line-height: 1.1; color: var(--text); font-size: 1rem; } }
+
+/* eski başlıklar gizlenir (tool-shell.js yenisini ekler) */
+[class$="-app-header"] { display: none !important; }
+.section-icon, .title-icon, .preset-icon { display: none !important; }
+
+/* ---------- ortak kapsayıcılar ---------- */
+[class$="-app"] { background: transparent !important; position: relative; z-index: 1; }
+[class$="-container"] { max-width: 1680px; }
+.status-bar { background: var(--bg-2) !important; border: 1px solid var(--line) !important; border-radius: 0 !important; font-family: var(--f-mono); font-size: .72rem !important; letter-spacing: .05em; text-transform: uppercase; color: var(--text-2) !important; }
+.status-dot { border-radius: 0 !important; background: var(--ok) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); animation: tt-blink 2.4s infinite; }
+@keyframes tt-blink { 50% { opacity: .35; } }
+.status-info { color: var(--accent) !important; opacity: 1 !important; }
+
+.panel-section, .diagram-container, .info-card, .result-card, .engine-results-box, .jet-results-box, .lathe-results-box, .fridge-results-box, .geom-results-box {
+  border-radius: 0 !important; box-shadow: none !important;
+}
+.panel-section, .diagram-container, .info-card { background: var(--bg-2) !important; border: 1px solid var(--line) !important; position: relative; }
+.panel-section::before, .diagram-container::before { content: ""; position: absolute; top: -1px; left: -1px; width: 10px; height: 10px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); pointer-events: none; }
+.panel-section-title, .diagram-title, .info-card-title, .prop-sub-title {
+  font-family: var(--f-display) !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .08em !important; color: var(--text) !important; font-size: .95rem !important;
+}
+.panel-section-title { border-bottom: 1px dashed var(--line) !important; padding-bottom: .6rem !important; margin-bottom: .9rem !important; }
+.dot { border-radius: 0 !important; }
+.dot.red { background: var(--accent) !important; } .dot.blue { background: var(--navy-3) !important; } .dot.green { background: var(--ok) !important; }
+
+/* ---------- form ---------- */
+.prop-label, .prop-label-row label { font-family: var(--f-mono) !important; font-size: .68rem !important; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3) !important; font-weight: 400 !important; }
+.prop-input, .prop-select, input[type=number].prop-input, .shaft-popover input, .shaft-popover select, .beam-popover input, .beam-popover select {
+  background: var(--bg) !important; border: 1px solid var(--line-2) !important; border-radius: 0 !important; color: var(--text) !important; font-family: var(--f-mono) !important; font-size: .85rem !important;
+}
+.prop-input:focus, .prop-select:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent) !important; outline: none; }
+.prop-val-display { font-family: var(--f-mono) !important; color: var(--accent) !important; background: transparent !important; border: 0 !important; }
+input[type=range] { accent-color: var(--accent); }
+.prop-slider, .axis-slider { -webkit-appearance: none; appearance: none; height: 4px !important; background: var(--line-2) !important; border-radius: 0 !important; outline: none; }
+.prop-slider::-webkit-slider-thumb, .axis-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: var(--accent); border: 2px solid var(--bg); border-radius: 0; cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
+.prop-slider::-moz-range-thumb, .axis-slider::-moz-range-thumb { width: 12px; height: 12px; background: var(--accent); border: 2px solid var(--bg); border-radius: 0; cursor: pointer; }
+
+/* sekmeler & butonlar */
+[class$="-tab-btn"], .result-tab-btn, .preset-btn, .visual-toggle-btn, .canvas-btn, .action-btn, .add-btn, .btn-add, .engine-tab-btn {
+  border-radius: 0 !important; font-family: var(--f-display) !important; font-weight: 600 !important; letter-spacing: .08em !important; text-transform: uppercase;
+  background: transparent !important; border: 1px solid var(--line-2) !important; color: var(--text-2) !important; box-shadow: none !important; transition: all .15s;
+}
+[class$="-tab-btn"]:hover, .result-tab-btn:hover, .preset-btn:hover, .visual-toggle-btn:hover, .canvas-btn:hover, .action-btn:hover, .add-btn:hover, .btn-add:hover {
+  border-color: var(--accent) !important; color: var(--text) !important;
+}
+[class$="-tab-btn"].active, .result-tab-btn.active, .visual-toggle-btn.active, .action-btn.play {
+  background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important;
+}
+
+/* sonuç kartları */
+.result-card { background: var(--bg) !important; border: 1px solid var(--line) !important; border-left: 2px solid var(--accent) !important; }
+.result-title { font-family: var(--f-mono) !important; font-size: .66rem !important; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3) !important; }
+.result-value { font-family: var(--f-display) !important; font-weight: 700 !important; color: var(--text) !important; letter-spacing: .01em; }
+.result-subtitle { color: var(--text-3) !important; font-size: .76rem !important; }
+
+/* diyagram alanları */
+.diagram-svg-wrap, .diagram-canvas-wrap { border-radius: 0 !important; border: 1px solid var(--line) !important; background: var(--bg) !important; }
+.info-card-text, .info-card p, #theory-formulas-container p { color: var(--text-2) !important; }
+.info-formula, .formula-block { background: var(--bg) !important; border: 1px solid var(--line) !important; border-left: 2px solid var(--accent) !important; border-radius: 0 !important; }
+.katex { color: var(--text); }
+
+/* popover */
+.shaft-popover, .beam-popover { background: var(--bg-2) !important; border: 1px solid var(--line-2) !important; border-radius: 0 !important; box-shadow: var(--shadow) !important; }
+
+/* kaydırma çubuğu */
+* { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: var(--line-2); } ::-webkit-scrollbar-track { background: transparent; }
+
+/* sayfaya özel düzeltmeler */
+@media (min-width: 1200px) { .beam-main-grid { grid-template-columns: 280px minmax(0, 1fr) 340px !important; } }
+.beam-container { max-width: 1680px; margin: 0 auto; }
+[class*="accordion"], .icon-button { border-radius: 0 !important; }
+
+/* eski araç sayfalarında mobil taşma düzeltmesi */
+[class$="-main-grid"] > * { min-width: 0; }
+.prop-row { min-width: 0; }
+.prop-group { min-width: 0; }
+.prop-input, .prop-select { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) { .prop-row { flex-wrap: wrap; } .results-grid { grid-template-columns: 1fr !important; } [class$="-container"] { padding: .75rem !important; } }
+/* γ marka işareti (Kişisel Marka/Logolar/gamma-mark.svg vektör maskesi, tema rengini alır) */
+.brand-mark, .tool-bar .brand-mark { border: 0 !important; clip-path: none !important; width: 28px; height: 28px; background: var(--accent); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M43.6 92Q43.2 91.66 42.43 91Q41.66 90.34 40.86 89.77Q41.83 84.8 42.74 79.31Q43.66 73.83 44.2 69.69Q44.74 65.54 44.69 64.57Q44.46 61.26 42.97 55.71Q41.49 50.17 39.14 43.86Q36.8 37.54 34.09 31.8Q31.37 26.06 28.71 22.17Q26.06 18.29 23.89 17.71Q22 17.2 19.97 17.2Q17.94 17.2 17.94 17.2L17.89 12.63Q20.97 12.46 24.57 11.74Q28.17 11.03 31.34 10Q34.51 8.97 36.23 8Q37.66 8 40 11.34Q42.34 14.69 45 20.34Q47.66 26 50.2 33Q52.74 40 54.66 47.34Q56.57 54.69 57.37 61.37Q57.49 62.57 57.63 65.8Q57.77 69.03 57.89 73.17Q58 77.31 58 81.31Q58 85.31 57.83 88.06Q56.46 88.57 53.51 89.31Q50.57 90.06 47.71 90.77Q44.86 91.49 43.6 92ZM55.66 68.29Q55.66 68.29 54.31 66.97Q52.97 65.66 51.46 63.91Q49.94 62.17 49.37 60.97Q53.03 52.11 55.89 44.31Q58.74 36.51 60.57 28.66Q62.4 20.8 62.97 11.83Q64.17 11.49 66.49 10.91Q68.8 10.34 71.46 9.77Q74.11 9.2 76.37 8.71Q78.63 8.23 79.71 8L82.11 10.34Q77.49 19.14 72.34 28.91Q67.2 38.69 62.71 48.71Q58.23 58.74 55.66 68.29Z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M43.6 92Q43.2 91.66 42.43 91Q41.66 90.34 40.86 89.77Q41.83 84.8 42.74 79.31Q43.66 73.83 44.2 69.69Q44.74 65.54 44.69 64.57Q44.46 61.26 42.97 55.71Q41.49 50.17 39.14 43.86Q36.8 37.54 34.09 31.8Q31.37 26.06 28.71 22.17Q26.06 18.29 23.89 17.71Q22 17.2 19.97 17.2Q17.94 17.2 17.94 17.2L17.89 12.63Q20.97 12.46 24.57 11.74Q28.17 11.03 31.34 10Q34.51 8.97 36.23 8Q37.66 8 40 11.34Q42.34 14.69 45 20.34Q47.66 26 50.2 33Q52.74 40 54.66 47.34Q56.57 54.69 57.37 61.37Q57.49 62.57 57.63 65.8Q57.77 69.03 57.89 73.17Q58 77.31 58 81.31Q58 85.31 57.83 88.06Q56.46 88.57 53.51 89.31Q50.57 90.06 47.71 90.77Q44.86 91.49 43.6 92ZM55.66 68.29Q55.66 68.29 54.31 66.97Q52.97 65.66 51.46 63.91Q49.94 62.17 49.37 60.97Q53.03 52.11 55.89 44.31Q58.74 36.51 60.57 28.66Q62.4 20.8 62.97 11.83Q64.17 11.49 66.49 10.91Q68.8 10.34 71.46 9.77Q74.11 9.2 76.37 8.71Q78.63 8.23 79.71 8L82.11 10.34Q77.49 19.14 72.34 28.91Q67.2 38.69 62.71 48.71Q58.23 58.74 55.66 68.29Z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; font-size: 0; flex-shrink: 0; }
+.tool-bar .brand-mark { width: 24px; height: 24px; }
