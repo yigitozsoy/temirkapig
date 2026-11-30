@@ -1,19 +1,20 @@
 """Elektrik Elektronik sekmesi: yigitozsoy.net'teki devre tasarım ve simülasyon aracı (web/circuit) QtWebEngine içinde.
 
 Renkler, yazı tipi ve köşeler uygulamanın temasından (theme.py) CSS değişkeni olarak verilir; tema değişince canlı
-yenilenir. Kod editörüne "Gerçek kart" bölümü eklenir (web/circuit/js/tk-bridge.js): QWebChannel üstünden
-flasher.py ile PlatformIO derleme / yükleme, QSerialPort ile seri monitör."""
+yenilenir. tk-bridge.js kod editörüne "Gerçek kart" çubuğunu, sağ panele "Kart" sekmesini ekler (PlatformIO,
+kütüphaneler, VS Code, MCP); QWebChannel üstünden Bridge'e bağlanır. MCP araçları (tools.py) aynı Bridge'i kullanır."""
 import json
 import os
+import shutil
 
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QColor
+from PyQt6.QtCore import QObject, QProcess, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QColor, QGuiApplication
 from PyQt6.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 
 from .. import theme
-from ..config import DATA_DIR
+from ..config import DATA_DIR, prefs
 from ..i18n import is_tr
-from . import flasher
+from . import flasher, libs, mcp, tools, vscode
 
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "circuit")
 
@@ -47,17 +48,33 @@ def theme_css():
 
 
 class Bridge(QObject):
-    """JS tarafı (tk-bridge.js) için: portlar, derle / yükle, seri monitör."""
+    """JS tarafı (tk-bridge.js) için: portlar, derle / yükle, seri monitör, kütüphaneler, VS Code, MCP."""
     log = pyqtSignal(str)
     done = pyqtSignal(bool, str)
     serial = pyqtSignal(str)
     state = pyqtSignal(str)
+    libProgress = pyqtSignal(str)
+    libChanged = pyqtSignal()
+    searchResult = pyqtSignal(str, str)
+    setupDone = pyqtSignal(bool, str)
+    vsCode = pyqtSignal(str)
+    mcpActivity = pyqtSignal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, page, parent=None):
         super().__init__(parent)
+        self.page = page
         self.fl = flasher.Flasher(self)
         self.fl.line.connect(self.log)
         self.fl.finished.connect(self._finished)
+        self.libs = libs.LibManager(self)
+        self.libs.line.connect(self.log)
+        self.libs.progress.connect(self.libProgress)
+        self.libs.changed.connect(self.libChanged)
+        self.libs.searched.connect(self.searchResult)
+        self.libs.setup_done.connect(self.setupDone)
+        self.vs = vscode.VsLink(self)
+        self.vs.code_changed.connect(self.vsCode)
+        self.vs.line.connect(self.log)
         self.port = None
         self._mon = None          # (port, baud): yüklemeden sonra yeniden açılır
 
@@ -70,6 +87,18 @@ class Bridge(QObject):
         return json.dumps({"pio": bool(flasher.find_pio()), "boards": sorted(flasher.BOARDS)})
 
     @pyqtSlot(result=str)
+    def env(self):
+        """Kart sekmesinin durum satırları."""
+        inst = libs.installed()
+        m = self.page.mcp
+        return json.dumps({
+            "pio": bool(flasher.find_pio()), "pioVersion": libs.pio_version(), "setup": self.libs.setup_proc is not None,
+            "vs": self.vs.info(), "libDir": libs.LIB_DIR, "libCount": len(inst),
+            "libMB": max(0.1, round(libs.folder_size() / 1048576, 1)) if inst else 0,
+            "mcp": {"on": bool(prefs.get("mcp_on", False)), "running": m.running(), "url": mcp.url(),
+                    "claude": bool(shutil.which("claude")), "calls": m.calls}})
+
+    @pyqtSlot(result=str)
     def ports(self):
         from PyQt6.QtSerialPort import QSerialPortInfo
         out = []
@@ -80,14 +109,24 @@ class Bridge(QObject):
         out.sort(key=lambda x: (not x["usb"], x["port"]))
         return json.dumps(out)
 
-    @pyqtSlot(str, str, str, str, bool, result=str)
-    def run(self, code, part_type, mcu, port, upload):
+    def start(self, code, part_type, mcu, port, upload):
+        """-> (ok, mesaj); JS ve MCP ortak."""
+        if self.fl.busy():
+            return False, "busy"
         if upload and self.port is not None:
             self._mon = (self.port.portName(), self.port.baudRate())
             self._close_port()
         ok, msg = self.fl.run(code, part_type, mcu, port, upload)
         if ok:
-            self.state.emit("busy")
+            self.state.emit("busy:" + ("upload" if upload else "build"))
+        elif self._mon:
+            self.state.emit("reopen:" + self._mon[0])
+            self._mon = None
+        return ok, msg
+
+    @pyqtSlot(str, str, str, str, bool, result=str)
+    def run(self, code, part_type, mcu, port, upload):
+        ok, msg = self.start(code, part_type, mcu, port, upload)
         return json.dumps({"ok": ok, "msg": msg})
 
     @pyqtSlot()
@@ -120,6 +159,93 @@ class Bridge(QObject):
         if self.port is not None:
             self.port.write((text + "\n").encode("utf-8"))
 
+    # ---- kütüphaneler ----
+    @pyqtSlot(result=str)
+    def libList(self):
+        have = libs.installed_keys()
+        top = {libs._key(s) for s in libs.TOP_SPECS}
+        return json.dumps({
+            "installed": [dict(x, top=libs._key(x["spec"]) in top) for x in libs.installed()],
+            "top": [{"spec": s, "tr": tr, "en": en, "cat": c, "installed": libs._key(s) in have}
+                    for s, tr, en, c in libs.TOP],
+            "topMB": libs.TOP_SIZE_MB, "busy": self.libs.busy()})
+
+    @pyqtSlot(str, result=str)
+    def libInstall(self, specs_json):
+        ok, msg = self.libs.enqueue("install", json.loads(specs_json))
+        return json.dumps({"ok": ok, "msg": msg})
+
+    @pyqtSlot(str, result=str)
+    def libUninstall(self, spec):
+        ok, msg = self.libs.enqueue("uninstall", [spec])
+        return json.dumps({"ok": ok, "msg": msg})
+
+    @pyqtSlot()
+    def libCancel(self):
+        self.libs.cancel()
+
+    @pyqtSlot(str, str)
+    def libSearch(self, query, rid):
+        self.libs.search(query, rid)
+
+    @pyqtSlot()
+    def libFolder(self):
+        os.makedirs(libs.LIB_DIR, exist_ok=True)
+        os.startfile(libs.LIB_DIR)
+
+    @pyqtSlot(result=str)
+    def setupPio(self):
+        ok, msg = self.libs.setup_pio()
+        return json.dumps({"ok": ok, "msg": msg})
+
+    # ---- VS Code ----
+    @pyqtSlot(str, str, str, str, result=str)
+    def vsOpen(self, code, part_type, mcu, port):
+        ok, msg = self.vs.open(code, part_type, mcu, port)
+        return json.dumps({"ok": ok, "msg": msg})
+
+    @pyqtSlot(result=bool)
+    def vsInstallExt(self):
+        return self.vs.install_extension()
+
+    @pyqtSlot(str)
+    def codeEdited(self, code):
+        self.vs.push(code)
+
+    # ---- MCP ----
+    @pyqtSlot(bool, result=str)
+    def mcpSet(self, on):
+        prefs.set("mcp_on", bool(on))
+        if on:
+            ok, err = self.page.mcp.start()
+            return json.dumps({"ok": ok, "msg": err})
+        self.page.mcp.stop()
+        return json.dumps({"ok": True})
+
+    @pyqtSlot(str)
+    def copy(self, which):
+        txt = {"claude": mcp.claude_cmd, "desktop": mcp.desktop_json}.get(which, mcp.url)()
+        QGuiApplication.clipboard().setText(txt)
+
+    @pyqtSlot(result=str)
+    def mcpAddClaude(self):
+        """Claude Code'a kullanıcı kapsamında ekler (eski kayıt varsa önce kaldırır: anahtar / port değişmiş olabilir)."""
+        exe = shutil.which("claude")
+        if not exe:
+            return json.dumps({"ok": False, "msg": "no_claude"})
+        args = ["mcp", "add", "--transport", "http", "--scope", "user", "temirkapig", mcp.url(),
+                "--header", "Authorization: Bearer " + mcp.token()]
+        rm = QProcess(self)
+        p = QProcess(self)
+        p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        p.readyReadStandardOutput.connect(
+            lambda: [self.log.emit(s) for s in bytes(p.readAllStandardOutput()).decode("utf-8", "replace").splitlines() if s.strip()])
+        p.finished.connect(lambda code, _s: (self.log.emit("Claude Code: " + ("eklendi" if code == 0 else f"hata {code}")), p.deleteLater()))
+        rm.finished.connect(lambda *_: (rm.deleteLater(), p.start(exe, args)))
+        self.log.emit("> claude mcp add --transport http --scope user temirkapig " + mcp.url())
+        rm.start(exe, ["mcp", "remove", "--scope", "user", "temirkapig"])
+        return json.dumps({"ok": True})
+
     def _close_port(self):
         if self.port is not None:
             self.port.close()
@@ -136,6 +262,7 @@ class Bridge(QObject):
 
     def shutdown(self):
         self.fl.stop()
+        self.libs.cancel()
         self._close_port()
 
 
@@ -150,6 +277,12 @@ class ElectroPage(QWidget):
         self.view = None
         self.bridge = None
         self.loaded = False
+        self._ready = []
+        # MCP sunucusu pencereyle birlikte açılır (açıksa); web görünümünü ilk araç çağrısında kurar
+        self.mcp = mcp.McpServer(tools.McpTools(self), self)
+        self.mcp.activity.connect(lambda n: self.bridge is not None and self.bridge.mcpActivity.emit(n))
+        if prefs.get("mcp_on", False):
+            self.mcp.start()
 
     def ensure(self):
         if self.view is not None:
@@ -169,7 +302,7 @@ class ElectroPage(QWidget):
         s.setAttribute(QWebEngineSettings.WebAttribute.WebGLEnabled, True)
         s.setAttribute(QWebEngineSettings.WebAttribute.Accelerated2dCanvasEnabled, True)
         page.setBackgroundColor(QColor(theme.pal()["bg"]))
-        self.bridge = Bridge(self)
+        self.bridge = Bridge(self, self)
         self.channel = QWebChannel(page)
         self.channel.registerObject("tk", self.bridge)
         page.setWebChannel(self.channel)
@@ -186,6 +319,18 @@ class ElectroPage(QWidget):
     def _loaded(self, ok):
         self.loaded = ok
         self.restyle()
+        if ok:
+            pend, self._ready = self._ready, []
+            for fn in pend:
+                fn()
+
+    def when_ready(self, fn):
+        """Sayfa yüklüyse hemen, değilse yüklenince (MCP araçları)."""
+        self.ensure()
+        if self.loaded:
+            fn()
+        else:
+            self._ready.append(fn)
 
     def restyle(self):
         if self.view is None or not self.loaded:
@@ -209,5 +354,6 @@ class ElectroPage(QWidget):
         req.accept()
 
     def shutdown(self):
+        self.mcp.stop()
         if self.bridge is not None:
             self.bridge.shutdown()

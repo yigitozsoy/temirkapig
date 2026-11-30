@@ -61,8 +61,17 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 
 Üstteki **Elektrik Elektronik** sekmesi [yigitozsoy.net](https://yigitozsoy.net)'teki devre tasarım ve simülasyon aracını
 uygulamanın içinde açar: Arduino, ESP32/ESP8266, STM32 ve Pico kartları, 200'ü aşkın parça, canlı DC/geçici rejim
-simülasyonu, 3B masa görünümü ve kod editörü. Kod editöründeki **Gerçek kart** bölümü skeçi PlatformIO ile derleyip USB'deki
-karta yükler ve seri monitörü açar. PlatformIO için VS Code'daki PlatformIO eklentisinin kurulu olması yeterli.
+simülasyonu, 3B masa görünümü ve kod editörü.
+
+- **Gerçek kart** (kod editörünün altında): skeçi PlatformIO ile derleyip USB'deki karta yükler, seri monitörü açar, kodu
+  VS Code'da açar. Kısayollar: Ctrl+U yükle, Ctrl+B derle, Ctrl+M seri monitör.
+- **Kart sekmesi** (sağ panel):
+  - PlatformIO durumu; kurulu değilse tek düğmeyle kurulur (VS Code'daki PlatformIO eklentisi kuruluysa gerekmez).
+  - Kütüphaneler: en çok kullanılan 50 kütüphane tek tıkla (≈190 MB), PlatformIO kayıtlarında arama, ad ya da GitHub
+    adresiyle ekleme. Kurulanlar bütün kartlarda kullanılır.
+  - VS Code: kod PlatformIO projesi olarak açılır; VS Code'da kaydedilen değişiklik editöre, editördeki VS Code'a gelir.
+  - Claude (MCP sunucusu): açılınca Claude devreyi okuyup kurabilir, kod yazıp derleyebilir, karta yükleyebilir ve seri
+    porttan okuyabilir. Yalnızca bu bilgisayardan, anahtarla bağlanılır; "Claude Code'a ekle" düğmesi kaydı yapar.
 
 ## Çalıştırma
 

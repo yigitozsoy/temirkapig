@@ -10,7 +10,8 @@ datas = [(os.path.join(ROOT, "temirkapig", "assets"), os.path.join("temirkapig",
          (os.path.join(ROOT, "temirkapig", "web"), os.path.join("temirkapig", "web"))]
 d = os.path.join(ROOT, "temirkapig", "calc")
 hiddenimports = [f"temirkapig.calc.{f[:-3]}" for f in os.listdir(d) if f.endswith(".py") and f != "__init__.py"]
-hiddenimports += ["temirkapig.electro.page", "temirkapig.electro.flasher", "PyQt6.QtWebEngineWidgets",
+hiddenimports += [f"temirkapig.electro.{m}" for m in ("page", "flasher", "libs", "mcp", "tools", "vscode")]
+hiddenimports += ["PyQt6.QtWebEngineWidgets",
                   "PyQt6.QtWebEngineCore", "PyQt6.QtWebChannel", "PyQt6.QtSerialPort"]
 EXCLUDES = [
     "tkinter", "unittest", "pydoc", "test", "lib2to3", "matplotlib", "scipy", "pandas", "IPython", "PIL",

@@ -338,6 +338,7 @@ def main():
     from temirkapig.window import MainWindow
     app = QApplication.instance() or QApplication(sys.argv)
     app.setStyleSheet(theme.stylesheet())
+    electro(app)        # pencere açılmadan: ekranda olmayan açık pencereyle processEvents çöküyor (3B görünüm)
     from temirkapig import diagrams
     win = MainWindow()
     win.resize(1320, 800)
@@ -372,6 +373,63 @@ def main():
 
     print("\n" + ("BAŞARISIZ: " + ", ".join(fails) if fails else "hepsi tamam"))
     return 1 if fails else 0
+
+
+def electro(app):
+    """Elektrik Elektronik: kütüphane listesi, PlatformIO projesi, MCP sunucusu (ağ yok, web görünümü kurulmaz)."""
+    import json
+    import threading
+    import urllib.error
+    import urllib.request
+    from temirkapig.config import prefs
+    from temirkapig.electro import flasher, libs, mcp, tools
+
+    assert len(libs.TOP) == 50 and len({libs._key(s) for s in libs.TOP_SPECS}) == 50, "önerilen 50 kütüphane"
+    code = "#include <Servo.h>\n#include <DHT.h>\nvoid setup(){Serial.begin(115200);}\nvoid loop(){}\n"
+    proj = flasher.write_project(code, "espressif32", "esp32dev", "COM9")
+    ini = open(os.path.join(proj, "platformio.ini"), encoding="utf-8").read()
+    src = open(os.path.join(proj, "src", "main.ino"), encoding="utf-8").read()
+    assert "lib_extra_dirs = " in ini and "upload_port = COM9" in ini and "monitor_speed = 115200" in ini, ini
+    assert "adafruit/DHT sensor library" in ini and "ESP32Servo.h" in src, (ini, src)
+    assert flasher.board_for("raspberry-pi-pico-w") == ("raspberrypi", "rpipicow")
+
+    prefs.set("mcp_port", 39599)
+    prefs.set("mcp_token", "test")
+    from temirkapig.electro.page import ElectroPage
+    page = ElectroPage()
+    srv = page.mcp
+    ok, err = srv.start()
+    assert ok, err
+    res = {}
+
+    def client():
+        def call(body, token="test"):
+            req = urllib.request.Request(mcp.url(), json.dumps(body).encode(),
+                                         {"Content-Type": "application/json", "Authorization": "Bearer " + token})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return r.status, json.loads(r.read() or b"null")
+            except urllib.error.HTTPError as e:
+                return e.code, None
+        res["bad"] = call({"jsonrpc": "2.0", "id": 1, "method": "ping"}, token="x")[0]
+        res["init"] = call({"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}})[1]
+        res["note"] = call({"jsonrpc": "2.0", "method": "notifications/initialized"})[0]
+        res["list"] = call({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})[1]
+        res["libs"] = call({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                            "params": {"name": "list_libraries", "arguments": {}}})[1]
+    th = threading.Thread(target=client)
+    th.start()
+    while th.is_alive():
+        app.processEvents()
+        th.join(0.01)
+    srv.stop()
+    assert res["bad"] == 401 and res["note"] == 202, res
+    assert res["init"]["result"]["serverInfo"]["name"] == "temirkapig", res["init"]
+    names = [t["name"] for t in res["list"]["result"]["tools"]]
+    assert names == [t[0] for t in tools.TOOLS] and "upload" in names, names
+    d = json.loads(res["libs"]["result"]["content"][0]["text"])
+    assert len(d["recommended"]) == 50 and d["installed"] == [], d["installed"]
+    print("ok   elektronik (PlatformIO projesi, MCP)")
 
 
 if __name__ == "__main__":

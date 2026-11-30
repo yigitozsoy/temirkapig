@@ -52,6 +52,22 @@ LIBS = {
     "IRremote.h": ["z3t0/IRremote"],
     "Keypad.h": ["chris--a/Keypad"],
     "RTClib.h": ["adafruit/RTClib"],
+    "ArduinoJson.h": ["bblanchon/ArduinoJson"],
+    "PubSubClient.h": ["knolleary/PubSubClient"],
+    "U8g2lib.h": ["olikraus/U8g2"],
+    "FastLED.h": ["fastled/FastLED"],
+    "Adafruit_BME280.h": ["adafruit/Adafruit BME280 Library", "adafruit/Adafruit Unified Sensor"],
+    "Adafruit_BMP280.h": ["adafruit/Adafruit BMP280 Library", "adafruit/Adafruit Unified Sensor"],
+    "Adafruit_MPU6050.h": ["adafruit/Adafruit MPU6050", "adafruit/Adafruit Unified Sensor"],
+    "Adafruit_INA219.h": ["adafruit/Adafruit INA219"],
+    "Adafruit_PWMServoDriver.h": ["adafruit/Adafruit PWM Servo Driver Library"],
+    "NewPing.h": ["teckel12/NewPing"],
+    "TM1637Display.h": ["smougenot/TM1637"],
+    "TinyGPSPlus.h": ["mikalhart/TinyGPSPlus"],
+    "BH1750.h": ["claws/BH1750"],
+    "Bounce2.h": ["thomasfredericks/Bounce2"],
+    "OneButton.h": ["mathertel/OneButton"],
+    "NTPClient.h": ["arduino-libraries/NTPClient"],
 }
 
 
@@ -94,8 +110,11 @@ def baud_of(code):
     return int(m.group(1)) if m else 9600
 
 
-def write_project(code, platform, board, port=""):
-    proj = os.path.join(DATA_DIR, "pio", board)
+def write_project(code, platform, board, port="", proj=None):
+    """platformio.ini + src/main.ino. Ortak kütüphane klasörü lib_extra_dirs ile görünür; orada olmayan bilinen
+    kütüphaneler lib_deps'e yazılır (projeye ayrıca iner)."""
+    from . import libs
+    proj = proj or os.path.join(DATA_DIR, "pio", board)
     os.makedirs(os.path.join(proj, "src"), exist_ok=True)
     code = prepare_code(code, platform)
     for f in os.listdir(os.path.join(proj, "src")):
@@ -107,7 +126,9 @@ def write_project(code, platform, board, port=""):
              f"monitor_speed = {baud_of(code)}"]
     if port:
         lines.append(f"upload_port = {port}")
-    deps = lib_deps(code)
+    lines.append("lib_extra_dirs = " + libs.LIB_DIR.replace("\\", "/"))
+    have = libs.installed_keys()
+    deps = [d for d in lib_deps(code) if libs._key(d) not in have]
     if deps:
         lines.append("lib_deps =")
         lines += [f"    {d}" for d in deps]

@@ -63,10 +63,20 @@ temirkapig/tamga_sync.py tamga/sync/tamga_sync.py'nin birebir kopyası (değişt
 temirkapig/electro/page.py   "Elektrik Elektronik" bölümü: web/circuit QWebEngineView'de (ilk gösterilişte kurulur), tema CSS
                          değişkeni olarak (theme_css, <style id="tk-theme">), QWebChannel "tk" köprüsü, indirme → kaydet penceresi
 temirkapig/electro/flasher.py gerçek karta yükleme: PlatformIO Core (VS Code eklentisinin ~\.platformio\penv\Scripts\pio.exe),
-                         kart kimliği → platform/board (BOARDS), #include → lib_deps (LIBS), proje %LOCALAPPDATA%\temirkapig\pio\<board>
+                         kart kimliği → platform/board (BOARDS), proje %LOCALAPPDATA%\temirkapig\pio\<board>; lib_extra_dirs ortak
+                         kütüphane klasörü, orada olmayan bilinen #include'lar lib_deps (LIBS)
+temirkapig/electro/libs.py   kütüphaneler: ortak klasör %LOCALAPPDATA%\temirkapig\lib (`pio pkg install -g --storage-dir`),
+                         önerilen 50 (TOP), kayıt API'sinde arama, kurma sırası (LibManager); PlatformIO kurulumu (get-platformio.py,
+                         Python yoksa winget)
+temirkapig/electro/vscode.py "VS Code'da aç": Belgeler\PlatformIO\Projects\temirkapig-<board>, main.ino iki yönlü eşitleme (VsLink)
+temirkapig/electro/mcp.py    MCP sunucusu: Streamable HTTP (yalnızca JSON), 127.0.0.1:39517/mcp, Bearer anahtar (prefs mcp_token),
+                         QTcpServer olay döngüsünde; tercih mcp_on (varsayılan kapalı)
+temirkapig/electro/tools.py  MCP araçları (TOOLS): devre / kod (tk-bridge.js window.tkApi üstünden runJavaScript), derle / yükle,
+                         seri port, kütüphaneler, VS Code
 temirkapig/web/circuit/  yigitozsoy.net devre aracının kopyası: js/sim/circuit-*.js, css/{tokens,tool-theme,circuit}.css, three.js
                          SİTEDEN KOPYA, burada düzenleme (siteden yeniden kopyalanır). Bizim olanlar: calculators/index.html (site
-                         gövdesi, üst bar / core.js yok), css/tk.css (tasarım dili), js/tk-bridge.js ("Gerçek kart" bölümü)
+                         gövdesi, üst bar / core.js yok), css/tk.css (tasarım dili), js/tk-bridge.js ("Gerçek kart" çubuğu, "Kart" sekmesi,
+                         window.tkApi, kod kalıcılığı, kısayollar, sağ panel genişliği)
 packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819D24-4297-4D6D-989A-E1E762DD083A} DEĞİŞTİRME),
                          make_meta.py, make_logo.py
 ```
@@ -106,6 +116,14 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
   localStorage'da (`%LOCALAPPDATA%\temirkapig\web`).
 - Yükleme sırasında seri monitör açıksa port kapatılır, bitince yeniden açılır (port meşgul hatası olmasın).
 - .ino olarak yazılır: PlatformIO fonksiyon bildirimlerini kendisi üretir. ESP32'de `Servo.h` → `ESP32Servo.h`.
+- Kütüphaneler projeye değil ortak klasöre iner; LDF yalnızca #include edilenleri derler (lib_compat_mode soft uyumsuz
+  mimaridekileri atlar). Kayıt adı her klasördeki `.piopm`'den okunur. Önerilen 50 ≈190 MB (FastLED, U8g2, TFT_eSPI büyük).
+- Site kodu (devre) localStorage'da tutar ama kodu tutmaz: tk-bridge.js kodu `tk-code` anahtarına yazar.
+- Sitenin "Yükle & Çalıştır"ı simülasyondur; tk-bridge.js adını "Simülasyon" yapar (gerçek karta yüklemeyle karışmasın).
+- MCP araçları uzun sürebilir (ilk ESP32 derlemesi araç zinciri indirir): yanıt süreç bitince yollanır, bağlantı 15 dk sonra
+  kesilir. Derleme / yükleme arayüzle aynı Flasher'ı kullanır (aynı anda bir tane; arayüz günlüğü de görür).
+- Claude Code'a ekleme: `claude mcp add --transport http --scope user temirkapig <url> --header "Authorization: Bearer <anahtar>"`
+  (Kart sekmesindeki düğme bunu çalıştırır). Claude masaüstü yalnızca stdio bilir: `npx mcp-remote` köprüsü (Node.js gerekir).
 
 ## Test
 `python tests/smoke_test.py` (TEMIRKAPIG_DATA_DIR geçici klasöre, QT_QPA_PLATFORM=offscreen).
