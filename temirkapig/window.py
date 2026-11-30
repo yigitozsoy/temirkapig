@@ -16,7 +16,7 @@ from .config import asset, prefs
 from .i18n import is_tr, t, tr
 
 ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"'
-PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "dynamics": "MD", "strength": "MK", "heat": "IT"}
+PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "drives": "KZ", "mech": "ME", "dynamics": "MD", "strength": "MK", "heat": "IT", "charts": "DG", "mat": "MZ", "elem": "EL"}
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 

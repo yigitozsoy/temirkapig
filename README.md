@@ -16,6 +16,9 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 | Ders | Hesap |
 |---|---|
 | Termodinamik | Carnot çevrimi (verim, soğutma / ısı pompası etkinliği) |
+| | Rankine çevrimi (buharlı güç santrali, IAPWS-IF97 su özellikleri, T–s diyagramı) |
+| | Otto ve Diesel çevrimi (p–v diyagramı, ortalama efektif basınç) |
+| | Brayton çevrimi (gaz türbini, kayıplar, rejeneratör) |
 | Akışkanlar mekaniği | Boruda basınç kaybı (Reynolds, Darcy–Weisbach, Swamee–Jain) |
 | Pompa ve türbinler | Santrifüj pompa çarkı (giriş / çıkış hız üçgenleri, Euler denklemi, Wiesner kayması, güç) |
 | | Pompa çalışma noktası (pompa ve tesisat eğrileri, tek / paralel / seri bağlama) |
@@ -35,9 +38,24 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 | Mil ve rulmanlar | Mil yorulması (yatak tepkileri, eğilme + burulma, Goodman, en küçük çap) |
 | | Kritik devir (Rayleigh, Dunkerley; rijit / esnek mil) |
 | | Rulman ömrü (eşdeğer yük X / Y, L₁₀h, güvenilirlik a₁, statik güvenlik s₀) |
+| Kayış ve zincir | Kayış kasnak mekanizması (düz / V kayış, Euler–Eytelwein, mil yükü, kayış sayısı) |
+| | Makaralı zincir mekanizması (ISO 606 B, bakla sayısı, eksen aralığı, poligon etkisi, güvenlik) |
+| Makine elemanları | Silindirik basma yayı (yay sabiti, gerilme, blok boyu, burkulma, doğal frekans, yorulma) |
+| | Kama ve kamalı mil (DIN 6885 uygu kaması, ISO 14 kamalı mil; yüzey basıncı, gereken boy) |
+| | Sıkı geçme (DIN 7190: birleşme basıncı, iletilebilir moment, Lamé gerilmeleri, montaj sıcaklığı) |
+| | Radyal kaymalı yatak (Sommerfeld, eksantriklik, en küçük film, sürtünme, ısıl denge, geçiş devri) |
+| | Volan (gaz momenti eğrisi, enerji dalgalanması, atalet momenti, jant ölçüleri) |
+| | ISO 286 tolerans ve geçme (sapmalar, sınır ölçüler, boşluk / sıkılık, sıcaklık etkisi) |
+| Mekanizmalar | Dört çubuk mekanizması (Grashof, konum / hız / ivme, iletim açısı, bağlama eğrisi, hızlı dönüş oranı) |
+| | Krank-biyel mekanizması (piston yolu / hızı / ivmesi, gaz ve atalet kuvvetleri, krank momenti) |
 | Makine dinamiği | Tek serbestlik dereceli titreşim (doğal frekans, sönüm oranı) |
 | Mukavemet | Basit mesnetli kiriş, ortada tekil yük |
 | Isı transferi | Düzlem duvarda iletim |
+| Diyagramlar | Moody diyagramı (Colebrook, Swamee–Jain, Haaland, tam pürüzlü sınır) |
+| | Demir–karbon faz diyagramı (bölge, kaldıraç kuralı, oda sıcaklığı mikroyapısı) |
+| | TTT ve CCT diyagramı (su / yağ / hava / fırın, izotermal; mikroyapı, sertlik, kritik soğuma hızı) |
+| | Psikrometrik diyagram (özgül nem, entalpi, çiğ noktası, yaş termometre) |
+| Malzemeler | Çelik kütüphanesi (85 çelik ve dökme demir: dayanım, uzama, sertlik, fiziksel özellikler, kaynak / korozyon) |
 
 ## Çalıştırma
 

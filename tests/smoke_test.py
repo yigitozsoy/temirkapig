@@ -124,6 +124,139 @@ def main():
     check("rulman P", r["P"], 0.56 * 4.2 + r["Y"] * 1.5)
     check("rulman L10h", r["L10h"], (61.8 / r["P"]) ** 3 * 1e6 / (60 * 960))
 
+    # termodinamik çevrimler (IAPWS-IF97 resmi doğrulama değerleri; ideal Rankine 80 bar / 500 °C / 10 kPa, Çengel)
+    from temirkapig.calc import steam
+    check("IF97 bölge 1 h", steam.region1(3, 300)[0], 115.331273, 1e-7)
+    check("IF97 bölge 1 s", steam.region1(3, 500)[1], 2.58041912, 1e-7)
+    check("IF97 bölge 2 h", steam.region2(0.0035, 700)[0], 3335.68375, 1e-7)
+    check("IF97 doyma p", steam.psat(500), 2.63889776, 1e-7)
+    check("IF97 doyma T", steam.tsat(10), 584.149488, 1e-7)
+    r = calc.BY_ID["rankine"].run({"eta_t": 1, "eta_p": 1})
+    check("Rankine h₃", r["h3"], 3399.5, 1e-3)
+    check("Rankine x₄", r["x4"], 0.8103, 1e-3)
+    check("Rankine η = w_net/q_g", r["eta"], (r["wt"] - r["wp"]) / (r["h3"] - r["h2"]))
+    r = calc.BY_ID["otto_diesel"].run({"mode": 1, "r": 8, "qin": 800})
+    check("Otto η", r["eta"], 1 - 8 ** -0.4)
+    check("Otto T₂", r["T2"] + 273.15, 300.15 * 8 ** 0.4)
+    r = calc.BY_ID["otto_diesel"].run({"mode": 2, "r": 18, "qin": 800})
+    rc = r["rc"]
+    check("Diesel η", r["eta"], 1 - (rc ** 1.4 - 1) / (1.4 * 18 ** 0.4 * (rc - 1)))
+    check("Diesel η = w_net/q_g", r["eta"], r["wnet"] / 800)
+    r = calc.BY_ID["brayton"].run({})
+    check("Brayton T₂", r["T2"] + 273.15, 288.15 * (1 + (10 ** (0.4 / 1.4) - 1) / 0.85))
+    check("Brayton η", r["eta"], r["wnet"] / r["qin"])
+    assert calc.BY_ID["brayton"].run({"eps": 0.8})["eta"] > r["eta"]
+
+    # kayış, zincir, krank-biyel (elle)
+    r = calc.BY_ID["belt"].run({})
+    g = math.asin((312.5 - 125) / 1000)
+    check("kayış β₁", r["beta1"], 180 - 2 * math.degrees(g))
+    check("kayış L", r["L"], 1000 * math.cos(g) + math.pi * 437.5 / 2 + g * 187.5)
+    check("kayış F₁ − F₂ = F_t", r["F1"] - r["F2"], r["Ft"])
+    m_ = math.exp(0.25 / math.sin(math.radians(19)) * math.radians(r["beta1"]))
+    check("Euler–Eytelwein", (r["F1"] - r["Fc"]) / (r["F2"] - r["Fc"]), m_)
+    r = calc.BY_ID["chain"].run({})
+    check("zincir d₁", r["d1"], 19.05 / math.sin(math.pi / 19))
+    check("zincir v", r["v"], 19 * 19.05 * 720 / 60000)
+    assert r["X"] % 2 == 0 and r["z2"] == 57
+    r = calc.BY_ID["crank_slider"].run({})
+    w = 2 * math.pi * 3000 / 60
+    check("krank s", r["s"], 45 + 150 - 45 * math.cos(math.radians(30)) - math.sqrt(150 ** 2 - (45 * math.sin(math.radians(30))) ** 2))
+    check("krank a(ÜÖN)", calc.BY_ID["crank_slider"].run({"th": 0})["ap"], 0.045 * w * w * 1.3, 1e-5)
+    check("krank F_g", r["Fg"], 40 * 0.1 * math.pi * 80 ** 2 / 4 / 1000)
+    check("krank M_d = F_b·r·sin(θ+β)", r["T"], r["Fr"] * 45 * math.sin(math.radians(30 + r["beta"])))
+    check("krank güç dengesi F·v = M·ω", r["F"] * 1000 * r["vp"], r["T"] * w, 1e-4)
+
+    # dört çubuk (elle: döngü kapanması, sayısal türev, kol-sarkaçta μ uçları ve Grashof sınıfları)
+    from temirkapig.calc import mechanisms as mech
+    r = calc.BY_ID["fourbar"].run({})
+    a_, b_, c_, d_ = 35, 110, 100, 110
+    t2_, t3_, t4_ = math.radians(60), math.radians(r["t3"]), math.radians(r["t4"])
+    check("dört çubuk döngü x", a_ * math.cos(t2_) + b_ * math.cos(t3_) - c_ * math.cos(t4_), d_, 1e-9)
+    check("dört çubuk döngü y", a_ * math.sin(t2_) + b_ * math.sin(t3_) - c_ * math.sin(t4_) + 1, 1, 1e-9)
+    w2_, h_ = 2 * math.pi, 1e-5
+    th = lambda t: mech.fourbar_pos(a_, b_, c_, d_, t)[3]
+    check("dört çubuk ω₄ (sayısal)", r["w4"], (th(t2_ + h_) - th(t2_ - h_)) / (2 * h_) * w2_, 1e-6)
+    check("dört çubuk α₄ (sayısal)", r["al4"], (th(t2_ + h_) - 2 * th(t2_) + th(t2_ - h_)) / h_ ** 2 * w2_ ** 2, 1e-4)
+    check("μ_min (θ₂ = 0)", r["mumin"], math.degrees(math.acos((b_ ** 2 + c_ ** 2 - (d_ - a_) ** 2) / (2 * b_ * c_))), 1e-4)
+    assert r["kind"][1] == "crank-rocker" and r["Q"] > 1
+    assert mech.grashof(60, 100, 90, 40)[0][1] == "drag link (double crank)"
+    assert mech.grashof(80, 40, 90, 70)[0][1] == "double rocker (Grashof)"
+    assert mech.grashof(85, 90, 100, 110)[0][1] == "triple rocker (non-Grashof)"
+
+    # diyagramlar: Moody (laminer 64/Re, Colebrook artığı, pürüzsüz boru), demir–karbon (kaldıraç), TTT, psikrometri
+    from temirkapig.calc import charts as ch
+    check("Moody laminer f(Re 1000)", calc.BY_ID["moody"].run({"Re": 1000})["f"], 0.064, 1e-12)
+    r = calc.BY_ID["moody"].run({})
+    check("Colebrook artığı", 1 / math.sqrt(r["f"]) + 2 * math.log10(2e-4 / 3.7 + 2.51 / (1e5 * math.sqrt(r["f"]))) + 1, 1,
+          1e-9)
+    check("pürüzsüz boru f(Re 10⁵)", calc.BY_ID["moody"].run({"eD": 0})["f"], 0.01799, 2e-3)
+    r = calc.BY_ID["iron_carbon"].run({"c": 0.45, "T": 500})
+    check("Fe–C sementit oranı (0,45 %, 500 °C)", r["w2"], (0.45 - 0.006) / (6.67 - 0.006) * 100, 1e-9)
+    check("Fe–C öncü ferrit (0,45 %)", r["rs"][0][1], (0.76 - 0.45) / (0.76 - 0.022), 1e-9)
+    assert calc.BY_ID["iron_carbon"].run({"c": 1.0, "T": 1000})["rid"] == "g"
+    assert calc.BY_ID["iron_carbon"].run({"c": 3.0, "T": 1600})["rid"] == "L"
+    w_ = calc.BY_ID["ttt_cct"].run({"steel": 2, "medium": 1})
+    f_ = calc.BY_ID["ttt_cct"].run({"steel": 2, "medium": 5})
+    assert w_["M"] > 90 and f_["M"] < 0.1 and w_["HV"] > 2 * f_["HV"], "TTT: su verme / fırın"
+    vc = [calc.BY_ID["ttt_cct"].run({"steel": k})["vcr"] for k in (2, 4, 5)]
+    assert vc[0] > vc[1] > vc[2], "kritik soğuma hızı alaşımla düşmeli"
+    check("p_ws(20 °C) ASHRAE", ch.p_ws(20), 2.3389, 2e-4)
+    from temirkapig.calc import steam as st_
+    for t_ in (10, 25, 60):                                        # Hyland–Wexler ile IAPWS-IF97 farkı < %0,03
+        check(f"p_ws({t_} °C) ~ IF97", ch.p_ws(t_), st_.psat(t_ + 273.15) * 1000, 3e-4)
+    r = calc.BY_ID["psychro"].run({})
+    check("çiğ noktası p_ws(t_ç) = p_w", ch.p_ws(r["tdp"]), r["pw"], 1e-9)
+    check("entalpi", r["h"], 1.006 * 25 + r["W"] / 1000 * (2501 + 1.86 * 25), 1e-12)
+    assert r["tdp"] < r["twb"] < 25
+    check("doymuş havada t_y = t", calc.BY_ID["psychro"].run({"rh": 100})["twb"], 25, 1e-6)
+    r = calc.BY_ID["steel_lib"].run({})
+    check("C45 σ_em = R_p/S", r["sall"], 340 / 1.5, 1e-12)
+
+    # makine elemanları: ISO 286-2 tablo değerleri (µm)
+    from temirkapig.calc import elements as el
+    for D_, L_, g_, want in ((50, "H", 7, (25, 0)), (25, "P", 7, (-14, -35)), (40, "K", 8, (12, -27)),
+                             (100, "M", 7, (0, -35)), (50, "F", 8, (64, 25)), (30, "N", 7, (-7, -28))):
+        assert el.hole_dev(D_, L_, g_) == want, (D_, L_, g_, el.hole_dev(D_, L_, g_))
+    for D_, L_, g_, want in ((50, "g", 6, (-9, -25)), (60, "s", 6, (72, 53)), (70, "r", 6, (62, 43)),
+                             (20, "u", 6, (54, 41)), (10, "js", 6, (4.5, -4.5)), (40, "e", 8, (-50, -89))):
+        assert el.shaft_dev(D_, L_, g_) == want, (D_, L_, g_, el.shaft_dev(D_, L_, g_))
+    r = calc.BY_ID["iso286"].run({})
+    assert r["Smax"] == 50 and r["Smin"] == 9 and r["kind"][1] == "clearance fit"
+    assert calc.BY_ID["iso286"].run({"sl": 12})["kind"][1] == "interference fit"
+    # basma yayı (elle: c = G·d⁴ / 8D³n, Bergsträsser)
+    r = calc.BY_ID["spring"].run({})
+    check("yay c", r["c"], 81500 * 3 ** 4 / (8 * 24 ** 3 * 8), 1e-12)
+    check("Bergsträsser k (w = 8)", r["k"], 8.5 / 7.25, 1e-12)
+    check("τ_k2", r["tk2"], r["k"] * 8 * 24 * 220 / (math.pi * 27), 1e-12)
+    assert r["sKn"] != r["sKn"] and calc.BY_ID["spring"].run({"n": 22, "L0": 130, "d": 2, "D": 16, "nu": 1, "F1": 10,
+                                                            "F2": 40, "ends": 3})["sKn"] < 30
+    # kama: p = 2·T·K_A / (d·(h − t₁)·(l − b))
+    r = calc.BY_ID["shaft_key"].run({})
+    check("kama p", r["p"], 2 * 250e3 * 1.3 / (50 * 3.5 * 49), 1e-12)
+    assert r["b"] == 14 and r["h"] == 9
+    assert "8 × 52 × 58" in calc.BY_ID["shaft_key"].run({"kind": 3, "d": 52})["des"][0]
+    # sıkı geçme: Lamé iç çeperde σ_r = −p, σ_t = p(1 + Q²)/(1 − Q²)
+    r = calc.BY_ID["press_fit"].run({})
+    assert (r["Umin"], r["Umax"]) == (23, 72)
+    sr_, st_ = el.lame(r["pmax"], 30, 55, 30)
+    check("Lamé σ_r(r_i)", sr_, -r["pmax"], 1e-12)
+    check("Lamé σ_t(r_i)", st_, r["sA"], 1e-12)
+    check("T_min = μ·p·π·d²·l/2", r["Tmin"], 0.12 * r["pmin"] * math.pi * 60 ** 2 * 70 / 2000, 1e-12)
+    # kaymalı yatak: Walther VG değerlerinden geçer, So(ε) geri döner, devirle ε azalır
+    check("ν40 = VG 68", el.viscosity(68, 40)[0], 68, 1e-9)
+    check("ν100 (VG 68)", el.viscosity(68, 100)[0], 8.7, 1e-9)
+    r = calc.BY_ID["journal_bearing"].run({})
+    check("So(ε)", el.so_of(r["e"], 0.6), r["So"], 1e-6)
+    check("h₀ = c(1 − ε)", r["hmin"], r["c"] * (1 - r["e"]), 1e-12)
+    assert calc.BY_ID["journal_bearing"].run({"n": 6000})["e"] < r["e"] < calc.BY_ID["journal_bearing"].run({"n": 300})["e"]
+    # volan: şekil ortalaması 1, J·δ·ω² = ΔE, çok silindirde dalgalanma azalır
+    check("moment şekli ortalaması", sum(el.engine_torque(1)) / 720, 1.0, 1e-12)
+    r = calc.BY_ID["flywheel"].run({})
+    check("J·δ·ω² = ΔE", r["I"] * 0.03 * (2 * math.pi * 1500 / 60) ** 2, r["dE"], 1e-12)
+    ces = [calc.BY_ID["flywheel"].run({"z": z_})["Ce"] for z_ in (1, 2, 4, 6)]
+    assert ces == sorted(ces, reverse=True), ces
+
     # dişliler: yigitozsoy.net Tip 3 konik–helisel redüktör (8,5 kW, 990 d/dk, z 20/80 + 20/65, β 15°)
     r = calc.BY_ID["reducer"].run(calc.BY_ID["reducer"].defaults())
     check("redüktör M_d1", r["Md1"], 82.0, 1e-3)

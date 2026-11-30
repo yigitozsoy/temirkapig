@@ -28,12 +28,34 @@ temirkapig/diagrams_bolts.py, scene3d_bolts.py  cıvata bağlantılarının 2B �
 temirkapig/diagrams_turbo.py, scene3d_turbo.py  pompa / türbin: hız üçgenleri (triangle), H–Q eğrileri, NPSH, Pelton;
                          scene3d_turbo ortak 3B yardımcıları da tutar (revolve, sphere, strip, spin, board_box)
 temirkapig/diagrams_shafts.py, scene3d_shafts.py  mil (yük + moment diyagramı), kritik devir, rulman (ball_bearing)
+temirkapig/diagrams_cycles.py, scene3d_cycles.py  Rankine (şema + T–s, doyma eğrisi dome()), Otto / Diesel (p–v), Brayton
+temirkapig/diagrams_drives.py, scene3d_drives.py  kayış, zincir, krank-biyel; scene3d_drives.engine(): krank / biyel /
+                         piston Oynat'ta gerçek kinematikle (biyel motion = pim çevresinde dönme + öteleme), Otto da kullanır
+temirkapig/diagrams_mech.py, scene3d_mech.py  dört çubuk: bağlama eğrisi, uç konumlar, θ₄ / μ grafiği; 3B'de krank tam
+                         dönmüyorsa kurulabilen aralıkta salınır
+temirkapig/diagrams_charts.py, scene3d_charts.py  Moody (log–log), Fe–Fe₃C (x ekseni parçalı: 0–2,11 % genişliğin %55'i),
+                         TTT / CCT + mikroyapı sütunu, psikrometrik, çelik R_m–A dağılımı + σ–ε; 3B'de levha + düzenek
+temirkapig/diagrams_elem.py, scene3d_elem.py  yay (L₀/L₁/L₂, F–s, burkulma), kama / kamalı mil kesiti, sıkı geçme
+                         (tolerans alanı + Lamé), kaymalı yatak (eksantrik muylu, basınç, Stribeck), volan, ISO 286 şeması;
+                         3B'de levhalar parçaların dışında (çizgiler her şeyin üstüne çizilir), kama göbeği çeyrek kesik
 temirkapig/overlay.py    2B ve 3B ortak işaretler: numaralı balon, seçili parçanın büyük etiketi, ölçü çizgisi, alt simgeli yazı
 temirkapig/calc/base.py  In / Out / Calc / CalcError, fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ)
 temirkapig/calc/bolts.py cıvata modülü (Akkurt ekolü: F_ön, F_i, F_k, c_c / c_p, Φ, kuvvet-uzama diyagramı); ISO 261 diş
                          tablosu THREADS, kalite sınıfı → R_m / R_e, Thread / tightening / stiffness yardımcıları
 temirkapig/calc/turbo.py pompa çarkı (Euler, Wiesner kayması), çalışma noktası (tek / paralel / seri), n_q ve NPSH, Pelton
 temirkapig/calc/shafts.py mil yorulması (Goodman, d_min), kritik devir (Rayleigh + Dunkerley), rulman ömrü (ISO 281, a₁)
+temirkapig/calc/steam.py IAPWS-IF97 bölge 1, 2, 4 (h, s, v; psat / tsat; state_ps / state_ph). Bölge 3 yok: kazan ≤ 165 bar
+temirkapig/calc/cycles.py Rankine (IF97), Otto / Diesel ve Brayton (hava standardı); module="thermo"
+temirkapig/calc/drives.py kayış (Euler–Eytelwein, V kayış sayısı), makaralı zincir (ISO 606 B tablosu CHAINS)
+temirkapig/calc/mechanisms.py dört çubuk (fourbar_pos açık kol, fourbar_vel analitik ω / α, grashof, fourbar_scan) ve krank-biyel (tam kinematik, sayısal türev; gaz + atalet kuvveti, krank momenti)
+temirkapig/calc/charts.py Moody (Colebrook), demir–sementit (phase_at, room_structure), TTT / CCT (sim_cont / sim_iso:
+                         JMAK + Scheil, Koistinen–Marburger), psikrometri (Hyland–Wexler). Fe–C ve TTT yigitozsoy.net
+                         js/sim/iron-carbon.js, steel-model.js ile aynı; TTT eğrileri temsili
+temirkapig/calc/materials.py, steel_data.py  çelik kütüphanesi (85 malzeme, sitenin lib-steel.js'inden; notlar yalnız Türkçe)
+temirkapig/calc/elements.py "Makine elemanları" (module="elem", EL): basma yayı (DIN EN 13906-1), kama DIN 6885 /
+                         kamalı mil ISO 14, sıkı geçme DIN 7190, kaymalı yatak (Ocvirk + Walther), volan (gaz momenti eğrisi),
+                         ISO 286 (IT ve temel sapmalar tablodan; K/M/N/P delikte Δ kuralı). Sitenin spring-sim, hub-sim,
+                         bearing-sim, iso286-sim modelleri; arayüz testi varsayılanda "—" çıktı kabul etmez (bkz. yay sK)
 temirkapig/calc/*.py     her ders bir modül, CALCS listesi; calc/__init__.py MODULES sırası ve BY_ID
 temirkapig/theme.py      stil sayfası, ThemeManager.apply() (tamga_sync çağırır) → window.restyle()
 temirkapig/palette.py    tamga/palette.py'nin birebir kopyası

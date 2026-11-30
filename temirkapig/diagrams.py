@@ -572,6 +572,16 @@ from .diagrams_shafts import SHAFT_DIAGRAMS  # noqa: E402
 
 DIAGRAMS.update(TURBO_DIAGRAMS)
 DIAGRAMS.update(SHAFT_DIAGRAMS)
+from .diagrams_cycles import CYCLE_DIAGRAMS  # noqa: E402
+from .diagrams_drives import DRIVE_DIAGRAMS  # noqa: E402
+DIAGRAMS.update(CYCLE_DIAGRAMS)
+DIAGRAMS.update(DRIVE_DIAGRAMS)
+from .diagrams_mech import MECH_DIAGRAMS  # noqa: E402
+DIAGRAMS.update(MECH_DIAGRAMS)
+from .diagrams_charts import CHART_DIAGRAMS  # noqa: E402
+DIAGRAMS.update(CHART_DIAGRAMS)
+from .diagrams_elem import ELEM_DIAGRAMS  # noqa: E402
+DIAGRAMS.update(ELEM_DIAGRAMS)
 
 
 def keys(cid):

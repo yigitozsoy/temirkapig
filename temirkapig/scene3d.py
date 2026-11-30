@@ -357,6 +357,16 @@ from .scene3d_turbo import TURBO_SCENES  # noqa: E402
 from .scene3d_shafts import SHAFT_SCENES  # noqa: E402
 SCENES.update(TURBO_SCENES)
 SCENES.update(SHAFT_SCENES)
+from .scene3d_cycles import CYCLE_SCENES  # noqa: E402
+from .scene3d_drives import DRIVE_SCENES  # noqa: E402
+SCENES.update(CYCLE_SCENES)
+SCENES.update(DRIVE_SCENES)
+from .scene3d_mech import MECH_SCENES  # noqa: E402
+SCENES.update(MECH_SCENES)
+from .scene3d_charts import CHART_SCENES  # noqa: E402
+SCENES.update(CHART_SCENES)
+from .scene3d_elem import ELEM_SCENES  # noqa: E402
+SCENES.update(ELEM_SCENES)
 
 
 def build(calc, v, r, is_tr=True):
