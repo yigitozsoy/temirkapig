@@ -10,11 +10,19 @@ from PyQt6.QtWidgets import QApplication
 SERVER_NAME = "temirkapig-" + (os.environ.get("USERNAME") or "user")
 
 
-def _already_running():
+def _file_arg(argv):
+    """Komut satırındaki (çift tıkla açılan) .tmrkpg dosyası."""
+    for a in argv[1:]:
+        if a.lower().endswith(".tmrkpg") and os.path.isfile(a):
+            return os.path.abspath(a)
+    return None
+
+
+def _already_running(path=None):
     sock = QLocalSocket()
     sock.connectToServer(SERVER_NAME)
     if sock.waitForConnected(300):
-        sock.write(b"show\n")
+        sock.write(b"show\n" + (b"open " + path.encode("utf-8") + b"\n" if path else b""))
         sock.flush()
         sock.waitForBytesWritten(300)
         sock.disconnectFromServer()
@@ -36,7 +44,8 @@ def main():
         pass
     app = QApplication(sys.argv)
     app.setApplicationName("temir kapıg")
-    if _already_running():
+    path = _file_arg(sys.argv)
+    if _already_running(path):
         return 0
 
     QLocalServer.removeServer(SERVER_NAME)
@@ -51,6 +60,8 @@ def main():
     theme.manager.window = win
     tamga_sync.install(prefs, theme.manager)
     win.show()
+    if path:
+        win.open_file(path)
 
     def on_conn():
         s = server.nextPendingConnection()
@@ -58,12 +69,16 @@ def main():
             return
 
         def read():
-            if b"show" in bytes(s.readAll()):
+            data = bytes(s.readAll()).decode("utf-8", "replace")
+            if "show" in data:
                 if win.isMinimized():
                     win.showNormal()
                 win.show()
                 win.raise_()
                 win.activateWindow()
+            for line in data.splitlines():
+                if line.startswith("open ") and os.path.isfile(line[5:]):
+                    win.open_file(line[5:])
         s.readyRead.connect(read)
     server.newConnection.connect(on_conn)
     return app.exec()

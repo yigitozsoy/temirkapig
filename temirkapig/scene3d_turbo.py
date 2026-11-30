@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from . import mesh as M
+from . import parts3d as PT
 from .calc.turbo import pump_eta, pump_head, sys_head
 
 
@@ -184,13 +185,79 @@ def euler(S):
 
 
 # ---------------------------------------------------------------- pompa tesisatı
+def _volute(R, w):
+    """Salyangoz gövde (YZ düzleminde, X boyunca −w/2..w/2): yarıçap 0.78R → R, çıkış ağzı +Y'de."""
+    pts = []
+    for k in range(96):
+        f = (k + 0.5) / 96                                         # açı arttıkça büyür; dil ve çıkış +Y'de
+        a = 2 * math.pi * f
+        rr = R * (0.78 + 0.22 * f)
+        pts.append((rr * math.cos(a), rr * math.sin(a)))
+    m = M.ring_extrude(pts, 0.12 * R, -w / 2, w / 2)
+    return m.rotated(np.array([[0.0, 0, 1], [1, 0, 0], [0, 1, 0]]))   # (y, z, x) → dünya
+
+
 def _pump_unit(x, y, z, R, axis_x=True):
-    """Salyangoz gövde + motor (eksen X yönünde). Merkez (x, y, z)."""
-    body = (M.cylinder((x - 0.35 * R, y, z), (x + 0.35 * R, y, z), R, 48)
-            + M.cylinder((x + 0.35 * R, y, z), (x + 0.55 * R, y, z), 0.35 * R, 24)
-            + M.cylinder((x + 0.55 * R, y, z), (x + 1.9 * R, y, z), 0.75 * R, 40)
-            + M.box(x - 0.6 * R, y - 1.35 * R, z - 0.7 * R, x + 2.0 * R, y - 1.0 * R, z + 0.7 * R))
-    return body
+    """Uçtan emişli santrifüj pompa: salyangoz gövde, emme / basma ağızları flanşlı, yatak gövdesi, kaplin,
+    ayaklı motor ve U profil şase. Emme −X yönünden (x − 0.35R), basma üstten (y + R). Merkez (x, y, z)."""
+    w = 0.7 * R
+    c = np.array([x, y, z], float)
+    parts = [_volute(R, w).moved(c)]
+    parts.append(PT.place(PT.lathe([(0, 0), (0.33 * R, 0), (0.33 * R, 0.16 * R), (0.5 * R, 0.18 * R),
+                                    (0.5 * R, 0.28 * R), (0, 0.28 * R)], 32), (x - 0.35 * R, y, z), (-1, 0, 0)))
+    # basma ağzı: salyangozun ucundan yukarı, flanşlı
+    parts.append(M.cylinder((x, y + 0.6 * R, z), (x, y + R - 0.1 * R, z), 0.33 * R, 28))
+    parts.append(M.cylinder((x, y + R - 0.1 * R, z), (x, y + R, z), 0.5 * R, 32))
+    for k in range(4):                                             # flanş cıvata başları
+        a = math.pi / 4 + k * math.pi / 2
+        parts.append(M.hex_prism((x + 0.41 * R * math.cos(a), z + 0.41 * R * math.sin(a)), 0.1 * R, y + R, y + 1.05 * R))
+    # gövde kapağı + yatak gövdesi + mil + kaplin
+    parts.append(PT.place(PT.lathe([(0, 0), (0.7 * R, 0), (0.7 * R, 0.06 * R), (0.4 * R, 0.12 * R), (0.3 * R, 0.55 * R),
+                                    (0, 0.55 * R)], 40), (x + w / 2, y, z), (1, 0, 0)))
+    parts.append(M.cylinder((x + w / 2 + 0.55 * R, y, z), (x + 0.92 * R, y, z), 0.1 * R, 16))
+    parts.append(M.cylinder((x + 0.92 * R, y, z), (x + 1.02 * R, y, z), 0.26 * R, 28))
+    parts.append(M.cylinder((x + 1.03 * R, y, z), (x + 1.12 * R, y, z), 0.26 * R, 28))
+    # motor (mil −X yönünde, kaplinde)
+    Dm, Lm = 1.05 * R, 1.15 * R
+    parts.append(PT.motor(Dm, Lm, (x + 1.12 * R + 1.22 * Lm, y, z), (-1, 0, 0)))
+    # ayaklar ve şase
+    yb = y - 1.35 * R
+    parts.append(M.box(x - 0.3 * R, yb + 0.35 * R, z - 0.35 * R, x + 0.3 * R, y - 0.7 * R, z + 0.35 * R))
+    parts.append(M.box(x + 0.5 * R, yb + 0.35 * R, z - 0.2 * R, x + 0.75 * R, y - 0.25 * R, z + 0.2 * R))
+    parts.append(M.box(x + 1.12 * R + 0.1 * Lm, yb + 0.35 * R, z - 0.6 * Dm / 2, x + 1.12 * R + 1.1 * Lm,
+                       y - 1.18 * Dm / 2, z + 0.6 * Dm / 2))
+    parts.append(PT.skid(x - 0.6 * R, x + 1.12 * R + 1.3 * Lm, z - 0.7 * R, z + 0.7 * R, yb, 0.35 * R))
+    return M.join(parts)
+
+
+def _tank(x0, y0, x1, y1, z0, z1, t):
+    """Üstü açık tank: taban + dört duvar (t kalınlık) + kenar bandı."""
+    return M.join([M.box(x0, y0 - t, z0, x1, y0, z1), M.box(x0, y0, z0, x0 + t, y1, z1), M.box(x1 - t, y0, z0, x1, y1, z1),
+                   M.box(x0, y0, z0, x1, y1, z0 + t), M.box(x0, y0, z1 - t, x1, y1, z1),
+                   M.box(x0 - t, y1 - 1.5 * t, z0 - t, x1 + t, y1, z0), M.box(x0 - t, y1 - 1.5 * t, z1, x1 + t, y1, z1 + t),
+                   M.box(x0 - t, y1 - 1.5 * t, z0, x0, y1, z1), M.box(x1, y1 - 1.5 * t, z0, x1 + t, y1, z1)])
+
+
+def _valve(c, r, axis=(0, 1, 0)):
+    """Sürgülü vana: gövde, iki flanş, kapak, mil ve el çarkı. c merkez, r boru yarıçapı, axis boru yönü."""
+    ax = np.asarray(axis, float)
+    ax /= np.linalg.norm(ax)
+    c = np.asarray(c, float)
+    side = np.array([0.0, 0, 1]) if abs(ax[2]) < 0.9 else np.array([1.0, 0, 0])
+    up = side
+    m = sphere(tuple(c), 1.5 * r, 12)
+    for sg in (-1, 1):
+        m = m + M.cylinder(c + sg * 1.4 * r * ax, c + sg * 1.75 * r * ax, 1.9 * r, 28)
+    m = m + M.cylinder(c, c + 2.6 * r * up, 0.9 * r, 20) + M.cylinder(c + 2.6 * r * up, c + 4.2 * r * up, 0.18 * r, 10)
+    ring_c = c + 4.0 * r * up
+    u = np.cross(up, ax)
+    t = np.linspace(0, 2 * math.pi, 33)
+    m = m + M.sweep(ring_c + 1.6 * r * (np.cos(t)[:, None] * ax + np.sin(t)[:, None] * u), 0.16 * r, 8)
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        d = math.cos(a) * ax + math.sin(a) * u
+        m = m + M.cylinder(ring_c, ring_c + 1.55 * r * d, 0.1 * r, 8)
+    return m
 
 
 def point(S):
@@ -200,9 +267,15 @@ def point(S):
     Hst = v["Hst"] * k
     S.view = (-24.0, 16.0)
     T = 260.0
-    S.add("tank_lo", M.box(-T, -0.55 * T, -T / 2, 0, 0, T / 2) + M.box(-T, -0.6 * T, -T / 2 - 4, 0, -0.55 * T, T / 2 + 4),
-          "light", keys=("Hst",))
-    S.add("tank_hi", M.box(500, Hst - 0.5 * T, -T / 2, 500 + T, Hst, T / 2), "light", keys=("Hst",))
+    tw = 6.0
+    S.add("tank_lo", _tank(-T - tw, -0.55 * T, tw, 0.12 * T, -T / 2 - tw, T / 2 + tw, tw), "dark")
+    S.add("water_lo", M.box(-T, -0.55 * T, -T / 2, 0, 0, T / 2), "light", keys=("Hst",))
+    S.add("tank_hi", _tank(500 - tw, Hst - 0.5 * T, 500 + T + tw, Hst + 0.12 * T, -T / 2 - tw, T / 2 + tw, tw)
+          + M.box(510, Hst - 0.5 * T - tw - 0.4 * T, -T / 2 + 10, 530, Hst - 0.5 * T - tw, -T / 2 + 30)
+          + M.box(470 + T, Hst - 0.5 * T - tw - 0.4 * T, -T / 2 + 10, 490 + T, Hst - 0.5 * T - tw, -T / 2 + 30)
+          + M.box(510, Hst - 0.5 * T - tw - 0.4 * T, T / 2 - 30, 530, Hst - 0.5 * T - tw, T / 2 - 10)
+          + M.box(470 + T, Hst - 0.5 * T - tw - 0.4 * T, T / 2 - 30, 490 + T, Hst - 0.5 * T - tw, T / 2 - 10), "dark")
+    S.add("water_hi", M.box(500, Hst - 0.5 * T, -T / 2, 500 + T, Hst, T / 2), "light", keys=("Hst",))
     R = 48.0
     pr = 14.0
     yp = -0.3 * T
@@ -229,6 +302,8 @@ def point(S):
     pipes.append(pipe_path([(xo, yp + R + (60 if mode == 2 else 0), 0), (xo, Hst + 60, 0), (560, Hst + 60, 0),
                             (560, Hst - 0.1 * T, 0)], pr))
     S.add("pipes", M.join(pipes), "metal", keys=("hv",))
+    yv = yp + R + (60 if mode == 2 else 0) + 0.35 * (Hst + 60 - yp - R)
+    S.add("valve", _valve((xo, yv, 0), pr), "dark", keys=("hv",))
     # yükseklik ölçüsü
     xd = 820
     S.dim((xd, 0, 0), (xd, Hst, 0), S.lab("Hst"), "Hst")
@@ -276,16 +351,23 @@ def nq(S):
     S.view = (-22.0, 14.0)
     T = 300.0
     S.add("tank", M.box(-T, -0.6 * T, -T / 2, 0, 0, T / 2), "light", keys=("zs",))
-    S.add("tank_floor", M.box(-T - 6, -0.6 * T - 8, -T / 2 - 6, 6, -0.6 * T, T / 2 + 6), "dark")
+    S.add("tank_floor", _tank(-T - 6, -0.6 * T, 6, 0.1 * T, -T / 2 - 6, T / 2 + 6, 6), "dark")
     xp, R = 220.0, 50.0
     S.add("pump", _pump_unit(xp, zs, 0, R), "dark", keys=("nq",))
-    S.add("suction", pipe_path([(-0.5 * T, -0.45 * T, 0), (-0.5 * T, zs, 0), (xp - 0.35 * R, zs, 0)], 16), "metal",
-          keys=("hs",))
+    strainer = (M.cylinder((-0.5 * T, -0.53 * T, 0), (-0.5 * T, -0.45 * T, 0), 30, 32)
+                + M.cylinder((-0.5 * T, -0.45 * T, 0), (-0.5 * T, -0.43 * T, 0), 34, 32))
+    for k in range(16):                                         # süzgeç kafesi
+        a = 2 * math.pi * k / 16
+        strainer = strainer + M.box(-1.2, -0.53 * T, 30.5, 1.2, -0.455 * T, 32).rotated(
+            M.rot_y(math.degrees(a))).moved((-0.5 * T, 0, 0))
+    S.add("suction", pipe_path([(-0.5 * T, -0.43 * T, 0), (-0.5 * T, zs, 0), (xp - 0.35 * R, zs, 0)], 16) + strainer,
+          "metal", keys=("hs",))
+    S.add("valve", _valve((xp, zs + R + 150, 0), 14), "dark")
     S.add("discharge", pipe_path([(xp, zs + R, 0), (xp, zs + R + 260, 0)], 14), "metal")
     ars = [M.arrow((-T * f, 140, 0), (-T * f, 6, 0), 4, 20) for f in (0.2, 0.45, 0.7, 0.9)]
     S.add("patm", M.join(ars), "dark", keys=("NPSHa",))
     S.text((-T * 0.55, 165, 0), "p₀", None, size=11)
-    xd = xp + 130
+    xd = xp + 3.3 * R
     if abs(zs) > 1:
         S.dim((xd, 0, 0), (xd, zs, 0), S.lab("zs"), "zs")
     S.line([(0, 0, T / 2), (xd + 10, 0, T / 2)], "zs", "ext")

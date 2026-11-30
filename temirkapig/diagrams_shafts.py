@@ -4,6 +4,9 @@ import math
 from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QPainterPath
 
+from .calc.base import fmt
+from .diagrams_elem import nice
+
 
 def _tr(ctx, a, b):
     return a if ctx.is_tr else b
@@ -223,8 +226,15 @@ def bearing(ctx):
         return gy0 - (gy0 - gy1) * (math.log10(max(L, 10 ** lo)) - lo) / (math.log10(Lmax) - lo)
     ctx.arrow(gx0, gy0, gx1 + 20, gy0, None, "dim", 9)
     ctx.arrow(gx0, gy0, gx0, gy1 - 20, None, "dim", 9)
-    ctx.text(gx1 + 24, gy0, "P", None, "l", 10)
-    ctx.text(gx0, gy1 - 32, "L_h (log)", None, "c", 9.5)
+    ctx.text(gx1 + 24, gy0, "P, kN", None, "l", 10)
+    ctx.text(gx0, gy1 - 32, _tr(ctx, "L_h, saat (log)", "L_h, hours (log)"), None, "c", 9.5)
+    for P in nice(0, Pmax, 5)[1:]:                       # bölme sayıları
+        ctx.line(X(P), gy0, X(P), gy0 + 5, None, "dim")
+        ctx.text(X(P), gy0 + 34, fmt(P, ctx.is_tr), None, "c", 8)
+    lo_ = math.ceil(math.log10(Lmax / 1000) - 1e-9)
+    for e in range(lo_, int(math.floor(math.log10(Lmax))) + 1):
+        ctx.line(gx0 - 5, Y(10 ** e), gx0, Y(10 ** e), None, "dim")
+        ctx.text(gx0 - 8, Y(10 ** e), fmt(10.0 ** e, ctx.is_tr), None, "r", 8)
     for key, C, kind in (("L10h", v["C"], "ink"), ("Creq", r["Creq"], "faint")):
         pts = [(X(Pmax * k / 100), Y(Lh(Pmax * k / 100, C))) for k in range(2, 101) if Lh(Pmax * k / 100, C) <= Lmax]
         ctx.poly(pts, key, kind, style=Qt.PenStyle.DashLine if key == "Creq" else None)
@@ -239,7 +249,7 @@ def bearing(ctx):
     ctx.text(xp + 10, Y(r["L10h"]) - 12, "L₁₀h", "L10h", "l", 9.5)
     if abs(Y(r["Lnah"]) - Y(r["L10h"])) > 4:
         ctx.text(xp + 10, Y(r["Lnah"]) + 12, "L_nh", "Lnah", "l", 9.5)
-    ctx.text((gx0 + gx1) / 2, gy0 + 44, ctx.val("state"), "Lnah", "c", 10, "ink", True)
+    ctx.text((gx0 + gx1) / 2, gy0 + 62, ctx.val("state"), "Lnah", "c", 10, "ink", True)
 
     ctx.part("Fr", cx, cy - Do / 2 - 60, cx - 70, cy - Do / 2 - 80)
     if v["Fa"] > 0:

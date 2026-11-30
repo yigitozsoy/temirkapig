@@ -4,7 +4,9 @@ import math
 from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QPainterPath
 
+from .calc.base import fmt
 from .calc.turbo import pump_eta, pump_head, sys_head
+from .diagrams_elem import nice
 
 
 def _tr(ctx, a, b):
@@ -174,18 +176,16 @@ def point(ctx):
     X = lambda q: ox + W * q / qmax
     Y = lambda h: oy - Hh * h / hmax
     if ctx.axes:
-        for k in range(1, 5):
-            ctx.line(ox, Y(hmax * k / 5), ox + W, Y(hmax * k / 5), kind="faint", style=Qt.PenStyle.DotLine)
+        for h in nice(0, hmax, 5)[1:]:
+            ctx.line(ox, Y(h), ox + W, Y(h), kind="faint", style=Qt.PenStyle.DotLine)
     ctx.arrow(ox, oy, ox + W + 30, oy, None, "dim", 9)
     ctx.arrow(ox, oy, ox, oy - Hh - 30, None, "dim", 9)
     ctx.text(ox + W + 36, oy, "Q", None, "l", 10)
     ctx.text(ox, oy - Hh - 42, "H", None, "c", 10)
-    for k in range(0, 6):
-        q = qmax * k / 5
-        ctx.text(X(q), oy + 16, f"{q:.0f}", None, "c", 8.5)
-    for k in range(0, 6):
-        h = hmax * k / 5
-        ctx.text(ox - 10, Y(h), f"{h:.0f}", None, "r", 8.5)
+    for q in nice(0, qmax, 6):
+        ctx.text(X(q), oy + 16, fmt(q, ctx.is_tr), None, "c", 8.5)
+    for h in nice(0, hmax, 5):
+        ctx.text(ox - 10, Y(h), fmt(h, ctx.is_tr), None, "r", 8.5)
     ctx.text(ox + W / 2, oy + 38, "m³/h", None, "c", 9)
     ctx.text(ox - 46, oy - Hh / 2, "m", None, "c", 9)
     N = 80

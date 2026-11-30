@@ -37,7 +37,14 @@ temirkapig/diagrams_charts.py, scene3d_charts.py  Moody (log–log), Fe–Fe₃C
                          TTT / CCT + mikroyapı sütunu, psikrometrik, çelik R_m–A dağılımı + σ–ε; 3B'de levha + düzenek
 temirkapig/diagrams_elem.py, scene3d_elem.py  yay (L₀/L₁/L₂, F–s, burkulma), kama / kamalı mil kesiti, sıkı geçme
                          (tolerans alanı + Lamé), kaymalı yatak (eksantrik muylu, basınç, Stribeck), volan, ISO 286 şeması;
-                         3B'de levhalar parçaların dışında (çizgiler her şeyin üstüne çizilir), kama göbeği çeyrek kesik
+                         3B'de levhalar parçaların dışında (çizgiler her şeyin üstüne çizilir), kama göbeği çeyrek kesik;
+                         diagrams_elem.chart / nice / linmap: eksen bölmeli grafik yardımcıları (yeni grafiklerde bunları kullan)
+temirkapig/diagrams_strength.py, scene3d_strength.py  kiriş (yük şeması + V / M / sehim, kesit, σ dağılımı), burkulma
+                         (biçim + σ_k–λ), burulma, Mohr dairesi, basınçlı kap (Lamé), boru hattı (şema + yük dağılımı), debi ölçer
+temirkapig/project.py    .tmrkpg proje dosyası (JSON: format "temirkapig", version, calc, inputs, pins, note). Yalnız bilinen
+                         girdiler tutulur, sonuç tutulmaz; yeni sürümün dosyası ProjectError. Kurulum uzantıyı ilişkilendirir,
+                         app.py komut satırındaki dosyayı (çalışan örneğe "open <yol>" ile) açar
+temirkapig/report.py     PDF hesap raporu (QTextDocument + QPdfWriter, A4): uygunluk, görünüm resmi, bölümlü tablolar, formüller
 temirkapig/overlay.py    2B ve 3B ortak işaretler: numaralı balon, seçili parçanın büyük etiketi, ölçü çizgisi, alt simgeli yazı
 temirkapig/calc/base.py  In / Out / Calc / CalcError, fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ)
 temirkapig/calc/bolts.py cıvata modülü (Akkurt ekolü: F_ön, F_i, F_k, c_c / c_p, Φ, kuvvet-uzama diyagramı); ISO 261 diş
@@ -56,6 +63,11 @@ temirkapig/calc/elements.py "Makine elemanları" (module="elem", EL): basma yay�
                          kamalı mil ISO 14, sıkı geçme DIN 7190, kaymalı yatak (Ocvirk + Walther), volan (gaz momenti eğrisi),
                          ISO 286 (IT ve temel sapmalar tablodan; K/M/N/P delikte Δ kuralı). Sitenin spring-sim, hub-sim,
                          bearing-sim, iso286-sim modelleri; arayüz testi varsayılanda "—" çıktı kabul etmez (bkz. yay sK)
+temirkapig/calc/strength.py kiriş (3 mesnet tipi, tekil + yayılı yük, süperpozisyon; r["curves"] x/V/M/y), burkulma
+                         (Euler / Johnson), burulma, düzlem gerilme (Mohr), basınçlı kap; kesitler SHAPES + IPE tablosu (section)
+temirkapig/calc/fluids.py boru kaybı, boru hattı + pompa gücü (K katsayıları), debi ölçer (ISO 5167, Re yinelemesi)
+temirkapig/calc/checks.py uygunluk denetimleri: CHECKS[id](v, r) -> [(OK/WARN/BAD, (TR, EN))]; sonuç kartı ve raporda
+temirkapig/calc/groups.py girdi / sonuç bölümleri: GROUPS[id] = {"in": [(ad, ilk anahtar)], "out": [...]}; bölüm başlıkları katlanır
 temirkapig/calc/*.py     her ders bir modül, CALCS listesi; calc/__init__.py MODULES sırası ve BY_ID
 temirkapig/theme.py      stil sayfası, ThemeManager.apply() (tamga_sync çağırır) → window.restyle()
 temirkapig/palette.py    tamga/palette.py'nin birebir kopyası
@@ -89,6 +101,9 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
 4. Geçersiz girdide `CalcError(tr, en)` at; arayüz mesajı gösterir. Metin içeren sonuç `(TR, EN)` demeti olabilir.
 5. Yeni ders modülü ise `calc/__init__.py` içinde MODULES'a ve içe aktarmaya ekle (spec calc/ altını kendisi toplar).
 6. `tests/smoke_test.py`'ye elle doğrulanmış bir örnek ekle.
+7. Koşullu girdi: `In(..., show=lambda v: ...)` (ör. kesit tipine göre ölçüler); gizli girdi formda ve raporda görünmez.
+8. Uzun formda `calc/groups.py`'ye bölümler, sınır değerler için `calc/checks.py`'ye denetim ekle (bölümler tüm girdileri
+   sırasıyla kapsamalı, smoke test denetler). Formül metninde `M_d1` alt simge olur (base.formula_html); "girdi" yazılmaz.
 
 ## Parça numaraları
 - `diagrams.DIAGRAMS[id][1]` anahtar sırası numaradır; ağaç, 2B çizim ve 3B sahne aynı listeyi kullanır.
@@ -127,3 +142,5 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
 
 ## Test
 `python tests/smoke_test.py` (TEMIRKAPIG_DATA_DIR geçici klasöre, QT_QPA_PLATFORM=offscreen).
+offscreen'de ana pencere gösterildikten sonra `app.processEvents()` çöker (3B görünüm); olay döngüsü gereken test pencereden önce.
+Ekran dışı 2B çizim görüntüsü için `QT_QPA_PLATFORM=windows` kullan (offscreen'de yazı tipi yok, metin kutu çıkar).

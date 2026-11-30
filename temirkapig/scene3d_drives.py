@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from . import mesh as M
+from . import parts3d as PT
 from .calc.mechanisms import kinematics
 from .scene3d_turbo import board_box, revolve, spin
 
@@ -68,8 +69,32 @@ def engine(S, R, L, D, th0, cyl_keys=(), piston_keys=(), rod_keys=(), crank_keys
     ybot = L - R - 0.3 * hp - 0.1 * D
     S.add("cylinder", M.tube((0, ybot, 0), (0, ytop, 0), D / 2 + 0.12 * D, D / 2, 64), cyl_kind, keys=cyl_keys,
           explode=(1.4 * D, 0, 0))
-    S.add("head", M.box(-D / 2 - 0.16 * D, ytop, -D / 2 - 0.16 * D, D / 2 + 0.16 * D, ytop + 0.3 * D, D / 2 + 0.16 * D),
-          cyl_kind, keys=cyl_keys, explode=(0, 1.0 * D, 0))
+    hh = 0.3 * D
+    head = M.box(-D / 2 - 0.16 * D, ytop, -D / 2 - 0.16 * D, D / 2 + 0.16 * D, ytop + hh, D / 2 + 0.16 * D)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            c = (sx * (D / 2 + 0.04 * D), sz * (D / 2 + 0.04 * D))
+            head = head + M.hex_prism(c, 0.14 * D, ytop + hh, ytop + hh + 0.09 * D) \
+                + M.cylinder((c[0], ytop + hh + 0.09 * D, c[1]), (c[0], ytop + hh + 0.14 * D, c[1]), 0.04 * D, 12)
+    for xx in (-0.2 * D, 0.2 * D):                                          # supap yayı kapakları
+        head = head + M.cylinder((xx, ytop + hh, 0), (xx, ytop + hh + 0.06 * D, 0), 0.11 * D, 24)
+    head = head + M.hex_prism((0, 0.25 * D), 0.12 * D, ytop + hh, ytop + hh + 0.07 * D) \
+        + M.cylinder((0, ytop + hh + 0.07 * D, 0.25 * D), (0, ytop + hh + 0.2 * D, 0.25 * D), 0.045 * D, 16)
+    S.add("head", head, cyl_kind, keys=cyl_keys, explode=(0, 1.0 * D, 0))
+    # silindir soğutma kanatçıkları
+    fins = [PT.ring(D / 2 + 0.11 * D, D / 2 + 0.26 * D, y, y + 0.035 * D, 0.006 * D, 64).rotated(M.rot_x(-90))
+            for y in np.arange(ybot + 0.25 * D, ytop - 0.08 * D, 0.13 * D)]
+    if fins:
+        S.add("fins", M.join(fins), cyl_kind, keys=cyl_keys, explode=(1.4 * D, 0, 0))
+    # ana yataklar: krank muylusunu taşıyan iki ayak ve taban
+    jr = 0.24 * w + 2
+    yb = -R - 0.7 * D
+    mb = []
+    for zc in (-0.58 * D, 0.58 * D):
+        mb += [PT.ring(jr, 2.0 * jr, zc - 0.07 * D, zc + 0.07 * D, 0.2 * jr, 40),
+               M.box(-1.5 * jr, yb + 0.08 * D, zc - 0.07 * D, 1.5 * jr, -1.2 * jr, zc + 0.07 * D)]
+    mb.append(M.box(-1.2 * R - 0.3 * D, yb, -0.75 * D, 1.2 * R + 0.3 * D, yb + 0.08 * D, 0.75 * D))
+    S.add("mains", M.join(mb), cyl_kind, explode=(0, -0.8 * D, 0))
     return {"pin": P0, "pp": Q0, "ytdc": R + L + 0.7 * hp, "ybdc": L - R + 0.7 * hp, "ytop": ytop, "w": w, "hp": hp}
 
 
@@ -182,6 +207,24 @@ def _pulley(r, width, grooves, V, alpha, seg=72):
     return rim + hub
 
 
+def _supports(S, x2, rs1, rs2, zs, w, yF, Dm):
+    """Tahrik düzeni: 1. mil arkadaki ayaklı motordan (z < zs), 2. mil iki yataklı sehpadan; zemin yF."""
+    Lm = 1.15 * Dm
+    mot = PT.motor(Dm, Lm, (0, 0, zs - 1.22 * Lm + 0.04 * Lm), (0, 0, 1), shaft_d=2 * rs1)
+    mot = mot + M.box(-0.7 * Dm / 2, yF, zs - 1.12 * Lm, 0.7 * Dm / 2, -1.18 * Dm / 2, zs - 0.2 * Lm)
+    S.add("motor", mot, "dark", explode=(0, 0, -0.6 * Lm))
+    ped = []
+    for zc in (zs - 0.1 * w, zs - 0.9 * w):
+        rings, balls = PT.bearing(2 * rs2, 3.4 * rs2, 0.6 * rs2 + 2, (x2, 0, zc), (0, 0, 1), seg=40)
+        ped += [rings, balls,
+                PT.ring(1.7 * rs2, 2.4 * rs2 + 2, zc - 0.3 * rs2 - 1, zc + 0.3 * rs2 + 1, 0.2 * rs2, 40).moved((x2, 0, 0)),
+                M.box(x2 - 0.9 * rs2 - 1, yF + 0.04 * Dm, zc - 0.3 * rs2 - 1, x2 + 0.9 * rs2 + 1, -2.1 * rs2,
+                      zc + 0.3 * rs2 + 1)]
+    ped.append(M.box(x2 - 2.4 * rs2 - 4, yF, zs - 0.9 * w - 0.8 * rs2, x2 + 2.4 * rs2 + 4, yF + 0.04 * Dm,
+                     zs - 0.1 * w + 0.8 * rs2))
+    S.add("pedestal", M.join(ped), "light", explode=(0, 0, -0.6 * w))
+
+
 def belt(S):
     v, r = S.v, S.r
     V = round(v["type"]) == 2
@@ -197,8 +240,12 @@ def belt(S):
     S.add("pulley1", _pulley(r1, width, z, V, v["alpha"]), "metal", rel=("v",), motion=rot1)
     S.add("pulley2", _pulley(r2, width, z, V, v["alpha"]).moved((a, 0, 0)), "metal", keys=("d2",), motion=rot2)
     for c, rr in ((c1, r1), (c2, r2)):
-        S.add("shaft", M.cylinder((c[0], 0, -width), (c[0], 0, width * 1.6), 0.1 * rr + 3, 24), "dark",
-              motion=rot1 if c is c1 else rot2)
+        zz0 = -width if c is c1 else -2.2 * width
+        S.add("shaft", M.cylinder((c[0], 0, zz0), (c[0], 0, width * 1.6), 0.1 * rr + 3, 24)
+              + M.box(c[0] - 0.035 * rr - 1, 0.1 * rr + 2, -width / 2, c[0] + 0.035 * rr + 1, 0.13 * rr + 4, width / 2),
+              "dark", motion=rot1 if c is c1 else rot2)
+    _supports(S, a, 0.1 * r1 + 3, 0.1 * r2 + 3, -width, 1.2 * width, -max(r1, r2) - 0.25 * d1,
+              min(1.0 * d1, 0.4 * a))
     path, g = belt_path(c1, r1 + (0.0 if V else 0.02 * d1), c2, r2 + (0.0 if V else 0.02 * d1), 60)
     loop, Ltot = _resample(path, 400)
     rb = 0.045 * d1 if V else 0.02 * d1
@@ -279,6 +326,11 @@ def chain(S):
           motion=rot1)
     S.add("sprocket2", g2 + M.tube((a, 0, -b), (a, 0, b), 0.18 * d2 + 4, 0.08 * d2 + 4, 48), "metal", keys=("d2",),
           motion=rot2)
+    rs1, rs2 = 0.12 * d1 + 4, 0.08 * d2 + 4
+    S.add("shafts", M.cylinder((0, 0, -2 * b), (0, 0, 1.6 * b), rs1, 24)
+          + M.cylinder((a, 0, -5 * b - 1.6 * rs2), (a, 0, 1.6 * b), rs2, 24), "dark")
+    _supports(S, a, rs1, rs2, -2 * b, 3 * b + 1.6 * rs2, -max(r1, r2) - 0.25 * max(d1, 6 * p),
+              min(max(1.4 * d1, 8 * p), 0.45 * a))
     path, g = belt_path((0.0, 0.0), r1, (a, 0.0), r2, 80)
     X = int(r["X"])
     P = np.asarray(path, float)

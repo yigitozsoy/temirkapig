@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from . import mesh as M
+from . import parts3d as PT
 from .calc.mechanisms import coupler_point, fourbar_pos, fourbar_scan
 from .scene3d_turbo import board_box
 
@@ -88,20 +89,47 @@ def fourbar(S):
     # zemin
     zb = -2.2 * t
     xs = [0, d] + [s[2][0] for s in scan] + [coupler_point(s[1], s[3], p, dl)[0] for s in scan]
-    S.add("base", M.box(min(xs) - 0.25 * L, -0.55 * L, zb - 0.6 * t, max(xs) + 0.25 * L, -0.4 * L, zb), "light",
-          explode=(0, -0.4 * L, 0))
-    for x in (0.0, d):
-        S.add("post", M.box(x - 0.6 * w, -0.4 * L, zb, x + 0.6 * w, 0.0, zb + 0.5 * t)
-              + M.cylinder((x, 0, zb), (x, 0, 3.6 * t), 0.18 * w + 1, 20), "light", explode=(0, -0.4 * L, 0))
+    bx0, bx1 = min(xs) - 0.25 * L, max(xs) + 0.25 * L
+    bz0, bz1 = zb - 1.2 * L * 0.5, zb + 0.35 * L
+    base = M.box(bx0, -0.55 * L, bz0, bx1, -0.4 * L, bz1)
+    for xx in (bx0 + 0.06 * L, bx1 - 0.06 * L):                       # ankraj cıvataları
+        for zz in (bz0 + 0.06 * L, bz1 - 0.06 * L):
+            base = base + M.hex_prism((xx, zz), 0.07 * L, -0.4 * L, -0.38 * L) \
+                + M.cylinder((xx, -0.38 * L, zz), (xx, -0.365 * L, zz), 0.02 * L, 12)
+    S.add("base", base, "light", explode=(0, -0.4 * L, 0))
+    for x in (0.0, d):                                                # yataklı ayak: gövde, yuvarlak baş, burç
+        post = (M.box(x - 0.7 * w, -0.4 * L, zb - 0.2 * t, x + 0.7 * w, 0.0, zb + 0.5 * t)
+                + M.cylinder((x, 0, zb - 0.2 * t), (x, 0, zb + 0.5 * t), 0.7 * w, 32)
+                + M.box(x - 1.1 * w, -0.4 * L, zb - 0.9 * t, x + 1.1 * w, -0.4 * L + 0.25 * w, zb + 0.5 * t)
+                + M.prism([(x - 0.7 * w, -0.4 * L + 0.25 * w), (x - 0.7 * w, -0.4 * L + 0.9 * w),
+                           (x - 1.05 * w, -0.4 * L + 0.25 * w)], zb - 0.9 * t, zb - 0.2 * t)
+                + M.prism([(x + 0.7 * w, -0.4 * L + 0.25 * w), (x + 1.05 * w, -0.4 * L + 0.25 * w),
+                           (x + 0.7 * w, -0.4 * L + 0.9 * w)], zb - 0.9 * t, zb - 0.2 * t)
+                + M.tube((x, 0, zb + 0.5 * t), (x, 0, -0.05 * t), 0.38 * w, 0.18 * w + 1, 28))
+        S.add("post", post, "light", explode=(0, -0.4 * L, 0))
+    # tahrik: krank milini döndüren dişli motor (arkada, ayaklı kaide üstünde)
+    Dm, Lm = 0.3 * L, 0.42 * L
+    zm = zb - 0.2 * t - 0.25 * t
+    mot = PT.motor(Dm, Lm, (0, 0, zm - 1.22 * Lm), (0, 0, 1))
+    mot = mot + M.box(-0.62 * Dm / 2 - 0.02 * L, -0.4 * L, zm - 1.22 * Lm + 0.1 * Lm, 0.62 * Dm / 2 + 0.02 * L,
+                      -1.18 * Dm / 2, zm - 0.3 * Lm)
+    S.add("motor", mot, "dark", explode=(0, 0, -0.5 * L))
     # uzuvlar: krank z 0..t, sarkaç 0..t, biyel t..2t (üstte)
     S.add("crank", bar((0, 0), A0, w, 0, t), "dark", keys=("Q",), motion=crank_m)
     S.add("coupler", bar(A0, B0, 0.85 * w, 1.1 * t, 2.1 * t) + plate([A0, B0, P0], 1.2 * t, 1.9 * t)
           + M.cylinder((P0[0], P0[1], 1.1 * t), (P0[0], P0[1], 3.0 * t), 0.22 * w + 1, 20), "metal",
           keys=("t3", "w3", "al3"), rel=("mu",), motion=coup_m, explode=(0, 0, 3 * t))
     S.add("rocker", bar((d, 0), B0, w, 0, t), "dark", keys=("t4", "w4", "al4", "vB", "swing"), motion=rock_m)
-    for q, m_ in ((A0, coup_m), (B0, coup_m)):
-        S.add("pin", M.cylinder((q[0], q[1], -0.2 * t), (q[0], q[1], 2.4 * t), 0.18 * w + 0.5, 16), "light", motion=m_,
-              explode=(0, 0, 5 * t))
+    rp = 0.18 * w + 0.5
+    for q, m_ in ((A0, coup_m), (B0, coup_m), ((0, 0), crank_m), ((d, 0), rock_m)):
+        hz = 2.4 * t if q in (A0, B0) else 1.2 * t                      # pim başı önde, rondela + segman arkada
+        pin = (M.cylinder((q[0], q[1], -0.35 * t), (q[0], q[1], hz), rp, 16)
+               + PT.lathe([(0, hz), (1.7 * rp, hz), (1.7 * rp, hz + 0.25 * t), (1.4 * rp, hz + 0.38 * t),
+                           (0, hz + 0.38 * t)], 24).moved((q[0], q[1], 0))
+               + PT.ring(rp, 1.9 * rp, hz - 0.12 * t, hz, 0.0, 24).moved((q[0], q[1], 0)))
+        if q in (A0, B0):
+            pin = pin + PT.ring(rp, 1.5 * rp, -0.3 * t, -0.2 * t, 0.0, 24).moved((q[0], q[1], 0))
+        S.add("pin", pin, "light", motion=m_, explode=(0, 0, 5 * t))
     # bağlama eğrisi, sarkaç uçları, sabit uzuv çizgisi
     curve = [coupler_point(s[1], s[3], p, dl) + (3.0 * t,) for s in scan]
     if len(curve) > 2:

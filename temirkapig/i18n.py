@@ -45,6 +45,23 @@ S = {
                "Drag: orbit · right-drag: pan · wheel: zoom · double-click: fit"),
     "no_gl": ("3B görünüm için OpenGL 2.1 gerekiyor", "3D view needs OpenGL 2.1"),
     "nothing_selected": ("Parça seçili değil", "Nothing selected"),
+    "range": ("aralık {lo} – {hi} {u}", "range {lo} – {hi} {u}"),
+    "v_ok": ("Tasarım uygun", "Design adequate"),
+    "v_warn": ("Dikkat: {n} konu sınırda", "Caution: {n} item(s) marginal"),
+    "v_bad": ("Yetersiz: {n} sorun", "Inadequate: {n} problem(s)"),
+    "pinned": ("Sabit", "Pinned"),
+    "pin": ("Sonuçları sabitle: girdileri değiştirince karşılaştır", "Pin results to compare after changing inputs"),
+    "unpin": ("Sabitlemeyi kaldır", "Unpin"),
+    "report": ("Rapor (PDF)…", "Report (PDF)…"),
+    "file": ("Dosya", "File"),
+    "f_new": ("Yeni proje", "New project"),
+    "f_open": ("Aç…", "Open…"),
+    "f_save": ("Kaydet", "Save"),
+    "f_save_as": ("Farklı kaydet…", "Save as…"),
+    "f_recent": ("Son dosyalar", "Recent files"),
+    "f_filter": ("temir kapıg projesi (*.tmrkpg)", "temir kapıg project (*.tmrkpg)"),
+    "f_ask": ("“{name}” projesindeki değişiklikler kaydedilsin mi?", "Save changes to “{name}”?"),
+    "f_write_err": ("Dosya yazılamadı: {err}", "Could not write file: {err}"),
 }
 
 

@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from . import mesh as M
+from . import parts3d as PT
 from .calc import elements as E
 from .calc.base import fmt
 from .scene3d_turbo import board_box, spin
@@ -72,10 +73,24 @@ def spring(S):
     S.add("spring", M.sweep(path, d / 2, 12), "metal", keys=("c", "tk2", "w", "fe", "SD"), rel=("tzul",), motion=squash)
     pw = D / 2 + d + 0.25 * D
     tp = max(2.0, 0.12 * D)
-    S.add("base", M.box(-pw, -tp, -pw, pw, 0, pw), "light", explode=(0, -0.3 * L0, 0))
-    S.add("plate", M.box(-pw, L0, -pw, pw, L0 + tp, pw), "dark", keys=("s1", "s2", "Fc"), motion=lift,
-          explode=(0, 0.4 * L0, 0))
-    S.add("rod", M.cylinder((0, L0 + tp, 0), (0, L0 + tp + 0.5 * L0, 0), max(1.0, 0.08 * D), 24), "dark", motion=lift,
+    up = lambda m: m.rotated(M.rot_x(-90))                       # Z ekseninde kurulanı Y'ye çevir
+    rs = D / 2 + d + 0.12 * D                                    # yay oturağı
+    rboss = max(D / 2 - d / 2 - 0.06 * D, 0.2 * D)
+    hb = min(0.12 * L0, 1.2 * d)
+    base = (M.box(-pw, -2 * tp, -pw, pw, -tp, pw)
+            + up(PT.lathe([(0, -tp), (rs, -tp), (rs, -0.25 * tp), (rs - 0.25 * tp, 0), (rboss, 0),
+                           (rboss, hb - 0.2 * hb), (rboss - 0.2 * hb, hb), (0, hb)], 64)))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            c = (sx * (pw - 0.12 * D), sz * (pw - 0.12 * D))
+            base = base + M.hex_prism(c, 0.14 * D, -tp, -tp + 0.07 * D)
+    S.add("base", base, "light", explode=(0, -0.3 * L0, 0))
+    top = up(PT.lathe([(0, L0 - hb), (rboss - 0.2 * hb, L0 - hb), (rboss, L0 - 0.8 * hb), (rboss, L0),
+                       (rs - 0.25 * tp, L0), (rs, L0 + 0.25 * tp), (rs, L0 + tp), (0, L0 + tp)], 64))
+    S.add("plate", top, "dark", keys=("s1", "s2", "Fc"), motion=lift, explode=(0, 0.4 * L0, 0))
+    rr = max(1.0, 0.08 * D)
+    S.add("rod", M.cylinder((0, L0 + tp, 0), (0, L0 + tp + 0.5 * L0, 0), rr, 24)
+          + M.hex_prism((0, 0), 3.2 * rr, L0 + tp, L0 + tp + 1.6 * rr), "dark", motion=lift,
           explode=(0, 0.4 * L0, 0))
     if r["sKn"] == r["sKn"] and r["sKn"] < s2:
         S.add("guide", M.cylinder((0, -tp, 0), (0, L0 * 0.8, 0), max(0.5, D / 2 - d / 2 - 0.08 * D), 32), "light",
@@ -85,7 +100,7 @@ def spring(S):
         S.line([(x - 0.1 * D, y, 0), (x + 0.4 * D, y, 0)], key, "dash")
         S.text((x + 0.55 * D, y, 0), {"L1": "L₁", "L2": "L₂", "Lc": "L_c", "Ln": "L_n"}[key], key, size=9)
     S.dim((-pw - 0.2 * D, 0, 0), (-pw - 0.2 * D, L0, 0), f"L₀ = {S.val('L0')}")
-    S.dim((-D / 2, -tp - 0.2 * D, pw), (D / 2, -tp - 0.2 * D, pw), f"D = {S.val('D')}")
+    S.dim((-D / 2, -2 * tp - 0.2 * D, pw), (D / 2, -2 * tp - 0.2 * D, pw), f"D = {S.val('D')}")
     # F – s levhası
     P = _board(S, pw + 1.1 * D, 0, max(1.6 * L0, 3 * D), 1.1 * L0, -pw - 0.2 * D)
     smax, Fz = r["sc"] * 1.05, r["tzul"] * math.pi * d ** 3 / (8 * D * r["k"])
@@ -116,6 +131,44 @@ def spring(S):
 
 
 # ================================================================ kama / kamalı mil
+_YZ = np.array([[0.0, 0, 1], [1, 0, 0], [0, 1, 0]])          # prizma (y, z, x) → dünya (x, y, z)
+
+
+def _keyed_shaft(d, b, t1, xa, xb, k0, k1, angles, ch=None):
+    """X boyunca kama yuvalı mil: xa..xb, yuva k0..k1 (angles: yuvaların açıları, tüp açı kuralı). Uçlar pahlı."""
+    r = d / 2
+    f = r - t1                                                       # yuva tabanı
+    hc = math.sqrt(max(r * r - b * b / 4, 0.0))
+    th = math.atan2(b / 2, f)                                         # yuva köşesinin açısı
+    ch = 0.04 * d if ch is None else ch
+    ends = PT.place(PT.lathe(PT.stepped([(0, k0 - xa, r)], ch)[:3] + [(r, k0 - xa), (0, k0 - xa)], 96), (xa, 0, 0),
+                    (1, 0, 0))
+    ends = ends + PT.place(PT.lathe([(0, 0), (r, 0)] + PT.stepped([(0, xb - k1, r)], ch)[3:], 96), (k1, 0, 0),
+                           (1, 0, 0))
+    parts = [ends]
+    angs = sorted(angles)
+    for i, a in enumerate(angs):                                     # dilimler: yuvalar arası dolu silindir
+        nxt = angs[(i + 1) % len(angs)] + (2 * math.pi if i + 1 == len(angs) else 0)
+        parts.append(M.cylinder((k0, 0, 0), (k1, 0, 0), r, 96, True, a + th, nxt - th))
+    for a in angs:
+        u = np.array([math.sin(a), -math.cos(a)])                    # yuva yönü (y, z)
+        sv = np.array([math.cos(a), math.sin(a)])                    # yan yön
+        q = lambda s_, u_: tuple(s_ * sv + u_ * u)
+        polys = [[q(0, 0), q(b / 2, f), q(-b / 2, f)]]
+        for sg in (1, -1):
+            arc = [q(r * math.sin(sg * t_), r * math.cos(t_)) for t_ in np.linspace(th, math.asin(b / 2 / r), 6)]
+            poly = [q(sg * b / 2, f)] + arc + [q(sg * b / 2, hc)]
+            polys.append(poly)
+        for poly in polys:
+            P2 = np.asarray(poly, float)
+            area = np.sum(P2[:, 0] * np.roll(P2[:, 1], -1) - np.roll(P2[:, 0], -1) * P2[:, 1])
+            if area < 0:
+                P2 = P2[::-1]
+            parts.append(M.prism([tuple(x) for x in P2], k0, k1).rotated(_YZ))
+    return M.join(parts)
+
+
+# ----------------------------------------------------------------
 def shaft_key(S):
     v, r = S.v, S.r
     L = v["L"]
@@ -138,11 +191,12 @@ def shaft_key(S):
     else:
         d, b, h, t1 = v["d"], r["b"], r["h"], r["t1"]
         Rh = 0.875 * d
-        S.add("shaft", M.cylinder((-0.6 * L, 0, 0), (1.6 * L, 0, 0), d / 2, 96), "metal", keys=("Fu",), motion=rot)
         hk = h - t1 + 0.3
         ga = 2 * math.asin(min(1.0, (b / 2 + 0.2) / (d / 2)))
         keys_at = [math.pi / 2] if r["nk"] == 1 else [math.pi / 2, 3 * math.pi / 2]
         x0 = 0.04 * L
+        S.add("shaft", _keyed_shaft(d, b, t1, -0.6 * L, 1.6 * L, x0 - 0.02 * L, L - x0 + 0.02 * L, keys_at), "metal",
+              keys=("Fu",), motion=rot)
         for a in keys_at:
             R = M.rot_x(math.degrees(a - math.pi / 2))
             kb = M.box(x0, d / 2 - t1, -b / 2, L - x0, d / 2 - t1 + h, b / 2)
@@ -190,16 +244,36 @@ def shaft_key(S):
 
 
 # ================================================================ sıkı geçme
+def _stepped_x(d, xa, xb, dI=0.0):
+    """X boyunca omuzlu mil: xa'da omuz (1.25 d), sağ uçta giriş pahı; dI > 0 ise delikli."""
+    r, L = d / 2, xb - xa
+    ro = 1.25 * r
+    c = 0.05 * d
+    ri = dI / 2
+    prof = [(ri, 0), (ro - c, 0), (ro, c), (ro, 0.08 * L - c), (ro - c, 0.08 * L), (r + 0.02 * d, 0.08 * L),
+            (r, 0.08 * L + 0.02 * d), (r, L - 1.6 * c), (r - c, L), (ri, L)]
+    if ri > 0:
+        prof.append((ri, 0))
+    return PT.place(PT.lathe(prof, 96), (xa, 0, 0), (1, 0, 0))
+
+
+def _hub_x(d, DA, x0, x1):
+    """Pahlı göbek (X boyunca x0..x1); dış yüzde çevresel bir kademe."""
+    r, R = d / 2, DA / 2
+    L = x1 - x0
+    c, ci = 0.06 * (R - r), 0.03 * d
+    prof = [(r + ci, 0), (R - c, 0), (R, c), (R, 0.3 * L), (0.92 * R, 0.34 * L), (0.92 * R, L - c), (0.92 * R - c, L),
+            (r + ci, L), (r, L - ci), (r, ci), (r + ci, 0)]
+    return PT.place(PT.lathe(prof, 128), (x0, 0, 0), (1, 0, 0))
+
+
 def press_fit(S):
     v, r = S.v, S.r
     d, DA, l, dI = v["d"], v["DA"], v["l"], v["dI"]
     S.view = (-30.0, 18.0)
     slide = lambda ph: (np.eye(3), np.array([-1.5 * l * (1 - math.cos(ph)) / 2, 0.0, 0.0]))
-    if dI > 0:
-        S.add("shaft", M.tube((-1.8 * l, 0, 0), (1.5 * l, 0, 0), d / 2, dI / 2, 96), "metal", keys=("SI",), rel=("pmax",))
-    else:
-        S.add("shaft", M.cylinder((-1.8 * l, 0, 0), (1.5 * l, 0, 0), d / 2, 96), "metal", keys=("SI",), rel=("pmax",))
-    S.add("hub", M.tube((0, 0, 0), (l, 0, 0), DA / 2, d / 2, 128), "light", keys=("sA", "SA", "pzA"),
+    S.add("shaft", _stepped_x(d, -1.8 * l, 1.5 * l, dI), "metal", keys=("SI",), rel=("pmax",))
+    S.add("hub", _hub_x(d, DA, 0, l), "light", keys=("sA", "SA", "pzA"),
           rel=("Tmin", "S", "Fp", "tm"), motion=slide, explode=(-1.5 * l, 0, 0))
     S.line([(-2.0 * l, 0, 0), (1.7 * l, 0, 0)], None, "center")
     # göbek alın yüzünde σ_t dağılımı (iğneler), ara yüzde basınç halkası
@@ -253,12 +327,38 @@ def journal_bearing(S):
     jz, jy = e * cv * math.cos(phi), e * cv * math.sin(phi)
     Rj = Rb - cv
     # alt yarı yatak burcu + gövde
-    S.add("bush", M.tube((0, 0, 0), (B, 0, 0), Rb + 0.06 * D, Rb, 96, math.pi, 2 * math.pi), "dark", keys=("c", "hlim"),
-          rel=("Tout",))
-    S.add("housing", M.join([M.tube((0, 0, 0), (B, 0, 0), Ro, Rb + 0.06 * D, 96, math.pi, 2 * math.pi),
-                             M.box(0, -Ro - 0.25 * D, -Ro - 0.3 * D, B, -0.85 * Ro, Ro + 0.3 * D)]), "light",
-          explode=(0, -0.6 * D, 0))
-    S.add("journal", M.cylinder((-0.7 * B, jy, -jz), (1.7 * B, jy, -jz), Rj, 96), "metal", keys=("e", "mu", "Pf", "So"),
+    S.add("bush", M.tube((0, 0, 0), (B, 0, 0), Rb + 0.06 * D, Rb, 96, math.pi, 2 * math.pi)
+          + M.tube((-0.04 * D, 0, 0), (0, 0, 0), Rb + 0.12 * D, Rb, 96, math.pi, 2 * math.pi)
+          + M.tube((B, 0, 0), (B + 0.04 * D, 0, 0), Rb + 0.12 * D, Rb, 96, math.pi, 2 * math.pi), "dark",
+          keys=("c", "hlim"), rel=("Tout",))
+    # gövde (alt yarı): yatak yuvası, bölünme flanşları, taban ve ankraj cıvataları
+    fz0, fz1, fh = Ro - 0.05 * D, Ro + 0.32 * D, 0.24 * D       # bölünme flanşı (y = −fh … 0)
+    yb0, yb1 = -Ro - 0.25 * D, -0.85 * Ro
+    zb = Ro + 0.62 * D
+    low = [M.tube((0, 0, 0), (B, 0, 0), Ro, Rb + 0.06 * D, 96, math.pi, 2 * math.pi),
+           M.box(0, -fh, -fz1, B, 0, -fz0), M.box(0, -fh, fz0, B, 0, fz1),
+           M.box(0.15 * B, yb1, -0.9 * Ro, 0.85 * B, -0.4 * Ro, 0.9 * Ro),
+           M.box(-0.1 * B, yb0, -zb, 1.1 * B, yb1, zb)]
+    for sz in (-1, 1):
+        zz = sz * (zb - 0.16 * D)
+        low.append(M.hex_prism((B / 2, zz), 0.2 * D, yb1, yb1 + 0.1 * D))
+        low.append(M.cylinder((B / 2, yb1 + 0.1 * D, zz), (B / 2, yb1 + 0.2 * D, zz), 0.055 * D, 16))
+    S.add("housing", M.join(low), "light", explode=(0, -0.6 * D, 0))
+    # kapak (üst yarı): içi görünsün diye ön çeyreği yok; yağ deliği ve yağdanlık
+    cap = [M.tube((0, 0, 0), (B, 0, 0), Ro, Rb + 0.06 * D, 64, 0, math.pi / 2),
+           M.box(0, 0, -fz1, B, fh, -fz0), M.box(0, 0, fz0, B, fh, fz1),
+           M.tube((B / 2, Ro - 0.02 * D, -0.25 * Ro), (B / 2, Ro + 0.1 * D, -0.25 * Ro), 0.1 * D, 0.035 * D, 24),
+           M.cylinder((B / 2, Ro + 0.1 * D, -0.25 * Ro), (B / 2, Ro + 0.18 * D, -0.25 * Ro), 0.13 * D, 24),
+           M.cylinder((B / 2, Ro + 0.18 * D, -0.25 * Ro), (B / 2, Ro + 0.22 * D, -0.25 * Ro), 0.07 * D, 16)]
+    S.add("cap", M.join(cap), "light", explode=(0, 1.1 * D, 0))
+    S.add("bush_top", M.tube((0, 0, 0), (B, 0, 0), Rb + 0.06 * D, Rb, 64, 0, math.pi / 2), "dark",
+          explode=(0, 0.95 * D, 0))
+    bd = 0.12 * D
+    bolts = [PT.bolt_set(bd, 2 * fh, (B / 2, fh, sz * (fz0 + fz1) / 2), (0, -1, 0)) for sz in (-1, 1)]
+    S.add("cap_bolts", M.join(bolts), "metal", explode=(0, 1.4 * D, 0))
+    S.add("journal", PT.place(PT.lathe(PT.stepped([(0, 0.55 * B, 0.9 * Rj), (0.55 * B, 1.85 * B, Rj),
+                                                   (1.85 * B, 2.4 * B, 0.9 * Rj)], 0.04 * D), 96),
+                              (-0.7 * B, jy, -jz), (1, 0, 0)), "metal", keys=("e", "mu", "Pf", "So"),
           rel=("beta",), motion=spin((0, jy, -jz), XA, 1.2), explode=(0, 0.5 * D, 0))
     # basınç iğneleri (yatak alın yüzü önünde)
     phm = phi + math.pi
@@ -316,12 +416,42 @@ def flywheel(S):
     ri = max(Rm - t / 2, 1.8 * hub_r)
     web = max(0.25 * b, 2.0)
     rot = spin((0, 0, 0), XA, 1.0)
-    S.add("rim", M.tube((-b / 2, 0, 0), (b / 2, 0, 0), ro, ri, 144), "metal", keys=("t", "m", "v", "sig", "I", "E"),
-          motion=rot)
-    S.add("web", M.tube((-web / 2, 0, 0), (web / 2, 0, 0), ri + 0.5, 1.5 * hub_r, 128), "light", keys=("I",), motion=rot)
-    S.add("hub", M.tube((-0.6 * b, 0, 0), (0.6 * b, 0, 0), 1.6 * hub_r, 0.6 * hub_r, 64), "light", motion=rot)
-    S.add("shaft", M.cylinder((-1.2 * b - 0.4 * Rm, 0, 0), (1.2 * b + 0.2 * Rm, 0, 0), 0.6 * hub_r, 48), "dark",
-          keys=("Tm", "Tpk"), motion=rot, explode=(-0.6 * Rm, 0, 0))
+    ch = 0.08 * min(ro - ri, b)
+    S.add("rim", PT.place(PT.lathe([(ri + ch, -b / 2), (ro - ch, -b / 2), (ro, -b / 2 + ch), (ro, b / 2 - ch),
+                                    (ro - ch, b / 2), (ri + ch, b / 2), (ri, b / 2 - ch), (ri, -b / 2 + ch),
+                                    (ri + ch, -b / 2)], 144), (0, 0, 0), (1, 0, 0)), "metal",
+          keys=("t", "m", "v", "sig", "I", "E"), motion=rot)
+    r0w, r1w = 1.5 * hub_r, ri + 0.5
+    rhw = 0.3 * (r1w - r0w)
+    if rhw > 0.06 * r1w:                                       # gövde: hafifletme delikli
+        webm = M.holed_disc(r0w, r1w, (r0w + r1w) / 2, 6, rhw, -web / 2, web / 2, 48).rotated(M.rot_z(-90))
+    else:
+        webm = M.tube((-web / 2, 0, 0), (web / 2, 0, 0), r1w, r0w, 128)
+    S.add("web", webm, "light", keys=("I",), motion=rot)
+    hr = 1.6 * hub_r
+    S.add("hub", PT.place(PT.lathe([(0.6 * hub_r, 0), (hr - 0.08 * hr, 0), (hr, 0.08 * hr), (hr, 1.2 * b - 0.08 * hr),
+                                    (hr - 0.08 * hr, 1.2 * b), (0.6 * hub_r, 1.2 * b), (0.6 * hub_r, 0)], 64),
+                          (-0.6 * b, 0, 0), (1, 0, 0)), "light", motion=rot)
+    rs = 0.6 * hub_r
+    xs0, xs1 = -1.2 * b - 0.4 * Rm, 1.2 * b + 0.2 * Rm
+    Ls = xs1 - xs0
+    shaft = PT.shaft([(0, 0.1 * Ls, 0.8 * rs), (0.1 * Ls, 0.9 * Ls, rs), (0.9 * Ls, Ls, 0.8 * rs)], 0.1 * rs, 48,
+                     (xs0, 0, 0), (1, 0, 0))
+    shaft = shaft + M.box(-0.62 * b, rs * 0.7, -0.25 * rs, 0.62 * b, rs * 1.25, 0.25 * rs)   # kama
+    S.add("shaft", shaft, "dark", keys=("Tm", "Tpk"), motion=rot, explode=(-0.6 * Rm, 0, 0))
+    # iki rulmanlı yatak sehpası
+    for i, xb in enumerate((xs0 + 0.18 * Ls, xs1 - 0.18 * Ls)):
+        wb = 0.7 * rs + 2
+        rings, balls = PT.bearing(2 * rs, 3.6 * rs, wb, (xb, 0, 0), (1, 0, 0), seg=48)
+        yf = -ro - 0.06 * Rm
+        ped = (PT.place(PT.ring(1.8 * rs, 2.6 * rs + 2, -wb / 2 - 1, wb / 2 + 1, 0.2 * rs, 48), (xb, 0, 0), (1, 0, 0))
+               + M.box(xb - wb / 2 - 1, yf + 0.05 * Rm, -0.9 * rs, xb + wb / 2 + 1, -2.2 * rs, 0.9 * rs)
+               + M.box(xb - wb, yf, -2.4 * rs - 0.1 * Rm, xb + wb, yf + 0.05 * Rm, 2.4 * rs + 0.1 * Rm))
+        for sz in (-1, 1):
+            ped = ped + M.hex_prism((xb, sz * (1.9 * rs + 0.07 * Rm)), 0.7 * rs, yf + 0.05 * Rm,
+                                    yf + 0.05 * Rm + 0.3 * rs)
+        S.add(f"pedestal{i}", ped, "light", explode=(0, -0.3 * Rm, 0))
+        S.add(f"bearing{i}", rings + balls, "metal", explode=(0, -0.3 * Rm, 0))
     # jantta iz (dönüşü görmek için)
     S.add("mark", M.box(b / 2, ro - 0.12 * max(t, 4), -0.02 * Rm, b / 2 + 1.0, ro, 0.02 * Rm), "dark", motion=rot)
     S.line([(-1.4 * b - 0.4 * Rm, 0, 0), (1.4 * b + 0.2 * Rm, 0, 0)], None, "center")
@@ -362,8 +492,8 @@ def iso286(S):
     L = 1.2 * D
     S.view = (-30.0, 20.0)
     slide = lambda ph: (np.eye(3), np.array([-0.9 * L * (1 - math.cos(ph)) / 2, 0.0, 0.0]))
-    S.add("hub", M.tube((0, 0, 0), (L, 0, 0), 0.9 * D, D / 2, 128), "light", keys=("ES", "EI", "ITH"))
-    S.add("shaft", M.cylinder((-1.4 * L, 0, 0), (0.9 * L, 0, 0), D / 2 - 0.004 * D, 96), "metal", keys=("es", "ei", "ITS"),
+    S.add("hub", _hub_x(D, 1.8 * D, 0, L), "light", keys=("ES", "EI", "ITH"))
+    S.add("shaft", _stepped_x(D * 0.992, -1.4 * L, 0.9 * L), "metal", keys=("es", "ei", "ITS"),
           motion=slide, explode=(-1.2 * L, 0, 0))
     S.line([(-1.6 * L, 0, 0), (1.2 * L, 0, 0)], None, "center")
     S.dim((L + 0.1 * D, -D / 2, 0), (L + 0.1 * D, D / 2, 0), f"Ø{S.val('D')}")

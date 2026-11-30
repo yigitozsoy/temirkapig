@@ -2,7 +2,9 @@
 
 Metinler (Türkçe, English) ikilisi. Hesap işlevi girdileri tanımdaki birimlerle alır, çıktıları tanımdaki
 birimlerle döndürür (birim dönüşümü işlevin içinde, açıkça)."""
+import html
 import math
+import re
 from dataclasses import dataclass, field
 
 
@@ -26,6 +28,13 @@ class In:
     dec: int = 3
     step: float = 1.0
     choices: tuple = ()          # ((değer, etiket), ...) verilirse açılır liste; etiket metin ya da (TR, EN)
+    show: object = None          # show(v) -> bool: girdi yalnız bu koşulda görünür (ör. kesit tipine göre ölçüler)
+
+    def visible(self, v):
+        try:
+            return self.show is None or bool(self.show(v))
+        except (KeyError, TypeError, ValueError):
+            return True
 
     def choice_label(self, x, tr=True):
         if not self.choices:
@@ -73,6 +82,14 @@ class Calc:
         v = self.defaults()
         v.update({k: float(x) for k, x in values.items() if k in v})
         return self.fn(v)
+
+
+_SUB = re.compile(r"([A-Za-zα-ωΑ-Ω])_([A-Za-z0-9α-ωçğıöşü]+(?:,[0-9]+)?)")
+
+
+def formula_html(s):
+    """Formül metni → HTML: 'M_d1·i' → M<sub>d1</sub>·i (arayüz ve rapor)."""
+    return _SUB.sub(lambda m: f"{m.group(1)}<sub>{m.group(2)}</sub>", html.escape(s, quote=False))
 
 
 def fmt(x, tr=True, digits=4):

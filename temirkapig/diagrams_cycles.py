@@ -5,6 +5,8 @@ import math
 from PyQt6.QtCore import Qt
 
 from .calc import steam
+from .calc.base import fmt
+from .diagrams_elem import nice
 
 K0 = 273.15
 DASH, DOT = Qt.PenStyle.DashLine, Qt.PenStyle.DotLine
@@ -26,11 +28,24 @@ def dome():
     return liq + [crit] + vap[::-1]
 
 
-def _axes(ctx, x0, y0, x1, y1, xl, yl):
+def _axes(ctx, x0, y0, x1, y1, xl, yl, X=None, Y=None, xr=None, yr=None):
+    """Oklu eksenler; X / Y eşlemesi ve (alt, üst) aralığı verilirse bölme çizgileri ve sayıları."""
     ctx.arrow(x0, y0, x1 + 18, y0, None, "dim", 9)
     ctx.arrow(x0, y0, x0, y1 - 18, None, "dim", 9)
     ctx.text(x1 + 22, y0, xl, None, "l", 10)
     ctx.text(x0, y1 - 30, yl, None, "c", 10)
+    if X is not None and xr:
+        for t in nice(*xr, 5):
+            x = X(t)
+            if x0 + 1 <= x <= x1:
+                ctx.line(x, y0, x, y0 + 5, None, "dim")
+                ctx.text(x, y0 + 15, fmt(t, ctx.is_tr, 4), None, "c", 8)
+    if Y is not None and yr:
+        for t in nice(*yr, 5):
+            y = Y(t)
+            if y1 <= y <= y0 - 1:
+                ctx.line(x0 - 5, y, x0, y, None, "dim")
+                ctx.text(x0 - 8, y, fmt(t, ctx.is_tr, 4), None, "r", 8)
 
 
 def _num(ctx, x, y, n, key=None):
@@ -78,11 +93,11 @@ def rankine(ctx):
     _num(ctx, bx + 55, py - 40, 2, "h2")
 
     # T–s diyagramı (sağ)
-    gx0, gx1, gy0, gy1 = 560, 950, 520, 90
+    gx0, gx1, gy0, gy1 = 560, 880, 520, 90
     Tmax = max(r["T1"] + 50, v["T3"] * 1.12, 420)
     X = lambda s: gx0 + (gx1 - gx0) * s / 9.5
     Y = lambda T: gy0 - (gy0 - gy1) * T / Tmax
-    _axes(ctx, gx0, gy0, gx1, gy1, "s", "T")
+    _axes(ctx, gx0, gy0, gx1, gy1, "s, kJ/(kg·K)", "T, °C", X, Y, (0, 9.5), (0, Tmax))
     ctx.poly([(X(s), Y(T)) for s, T in dome()], None, "faint")
     ctx.text(X(4.412), Y(374) - 12, _tr(ctx, "kritik nokta", "critical point"), None, "c", 8.5)
     pb, pc = v["pb"] / 10, v["pc"] / 1000
@@ -132,10 +147,10 @@ def otto(ctx):
     otto_ = round(v["mode"]) == 1
     v1, v2, v3 = r["v1"], r["v2"], r["v3"]
     p1, p2, p3, p4 = v["p1"], r["p2"], r["p3"], r["p4"]
-    gx0, gx1, gy0, gy1 = 380, 940, 540, 70
+    gx0, gx1, gy0, gy1 = 380, 870, 540, 70
     X = lambda vv: gx0 + (gx1 - gx0) * vv / (v1 * 1.08)
     Y = lambda p: gy0 - (gy0 - gy1) * p / (p3 * 1.08)
-    _axes(ctx, gx0, gy0, gx1, gy1, "v", "p")
+    _axes(ctx, gx0, gy0, gx1, gy1, "v, m³/kg", "p, bar", X, Y, (0, v1 * 1.08), (0, p3 * 1.08))
     comp = [(X(vv), Y(p1 * (v1 / vv) ** k)) for vv in [v1 - (v1 - v2) * t / 60 for t in range(61)]]
     exp_ = [(X(vv), Y(p3 * (v3 / vv) ** k)) for vv in [v3 + (v1 - v3) * t / 60 for t in range(61)]]
     ctx.poly(comp, "T2" if ctx.on("T2") else "p2", "ink")
@@ -152,8 +167,8 @@ def otto(ctx):
                              (4, v1, p4, 14, -6)):
         ctx.circle(X(vv), Y(p), 4, None, "ink", "ink")
         ctx.text(X(vv) + dx, Y(p) + dy, str(n), None, "c", 10, "ink", True)
-    ctx.text(X(v2), gy0 + 16, "v₂", None, "c", 9)
-    ctx.text(X(v1), gy0 + 16, "v₁", None, "c", 9)
+    ctx.text(X(v2), gy0 + 30, "v₂", None, "c", 9)
+    ctx.text(X(v1), gy0 + 30, "v₁", None, "c", 9)
     ctx.arrow(X(v2) - 40, (Y(p2) + Y(p3)) / 2, X(v2) - 6, (Y(p2) + Y(p3)) / 2, "T3", "ink", 9)
     ctx.text(X(v2) - 46, (Y(p2) + Y(p3)) / 2, "q_g", "T3", "r", 10)
     ctx.text((gx0 + gx1) / 2 + 60, gy1 + 10, f"{ctx.val('mode')}   ·   η = {ctx.val('eta')}", "eta", "c", 10.5, "ink", True)
@@ -226,12 +241,12 @@ def brayton(ctx):
     cp, k = v["cp"], v["k"]
     Rg = cp - cp / k
     T1 = v["T1"] + K0
-    gx0, gx1, gy0, gy1 = 560, 950, 520, 90
+    gx0, gx1, gy0, gy1 = 560, 880, 520, 90
     Tmax = (v["T3"] + K0) * 1.1
     smin, smax = -0.1, r["s4"] * 1.15 + 0.1
     X = lambda s: gx0 + (gx1 - gx0) * (s - smin) / (smax - smin)
     Y = lambda T: gy0 - (gy0 - gy1) * T / Tmax
-    _axes(ctx, gx0, gy0, gx1, gy1, "s", "T")
+    _axes(ctx, gx0, gy0, gx1, gy1, "s − s₁, kJ/(kg·K)", "T, K", X, Y, (smin, smax), (0, Tmax))
     s_ = lambda T, p: cp * math.log(T / T1) - Rg * math.log(p)
     hi = [(X(s_(T, v["rp"])), Y(T)) for T in [T1 * 0.9 + (Tmax / 1.05 - T1 * 0.9) * t / 50 for t in range(51)]]
     lo = [(X(s_(T, 1.0)), Y(T)) for T in [T1 * 0.9 + (Tmax / 1.2 - T1 * 0.9) * t / 50 for t in range(51)]]

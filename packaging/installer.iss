@@ -36,6 +36,7 @@ VersionInfoProductName={#AppName}
 VersionInfoVersion={#AppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
+ChangesAssociations=yes
 WizardStyle=modern
 CloseApplications=no
 RestartApplications=no
@@ -66,6 +67,12 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Comment: "{cm:Des
 
 [Registry]
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppExe}"; ValueType: string; ValueData: "{app}\{#AppExe}"; Flags: uninsdeletekey
+; .tmrkpg proje dosyası: çift tıkla temir kapıg'da açılır
+Root: HKA; Subkey: "Software\Classes\.tmrkpg"; ValueType: string; ValueData: "temirkapig.proje"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.tmrkpg\OpenWithProgids"; ValueType: string; ValueName: "temirkapig.proje"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\temirkapig.proje"; ValueType: string; ValueData: "temir kapıg projesi"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\temirkapig.proje\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExe},0"
+Root: HKA; Subkey: "Software\Classes\temirkapig.proje\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent

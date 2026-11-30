@@ -60,10 +60,7 @@ def main():
     check("titreşim ccr", r["ccr"], 400)
     check("titreşim ζ", r["zeta"], 0.1)
 
-    r = calc.BY_ID["beam_center"].run(calc.BY_ID["beam_center"].defaults())
-    check("kiriş M", r["M"], 500)
-    check("kiriş σ", r["sigma"], 6.25)
-    check("kiriş δ", r["delta"], 1000 * 8 / (48 * 210e9 * 400e-8) * 1000)
+    strength(check)
 
     r = calc.BY_ID["plane_wall"].run(calc.BY_ID["plane_wall"].defaults())
     check("duvar Q", r["q"], 800)
@@ -366,13 +363,93 @@ def main():
     assert win.panel.calc.id == "spur_pair" and win.sel == "a"
     win.go(-1)
     win.search.setText("kiriş")
-    assert not win.tree_items["beam_center"].isHidden() and win.tree_items["spur_pair"].isHidden()
+    assert not win.tree_items["beam"].isHidden() and win.tree_items["spur_pair"].isHidden()
     win.search.setText("")
     print("ok   arayüz")
     win.close()
 
     print("\n" + ("BAŞARISIZ: " + ", ".join(fails) if fails else "hepsi tamam"))
     return 1 if fails else 0
+
+
+def strength(check):
+    """Mukavemet ve akışkanlar (elle: ders kitabı formülleri), uygunluk denetimleri, bölümler, proje dosyası."""
+    from temirkapig import calc, project
+    from temirkapig.calc import checks, groups
+    from temirkapig.calc.base import formula_html
+    B = calc.BY_ID
+    # basit mesnetli IPE 200, ortada F = 10 kN + q = 2 kN/m, L = 3 m: M = FL/4 + qL²/8, δ = FL³/48EI + 5qL⁴/384EI
+    r = B["beam"].run({})
+    EI = 210e9 * 1943e-8
+    check("kiriş M_max", r["Mmax"], 10 * 3 / 4 + 2 * 9 / 8)
+    check("kiriş R_A", r["RA"], 5 + 3)
+    check("kiriş σ = M/W", r["sigma"], 9.75e6 / 194.3e3)
+    check("kiriş δ", r["delta"], (10e3 * 27 / (48 * EI) + 5 * 2e3 * 81 / (384 * EI)) * 1000)
+    r = B["beam"].run({"support": 2, "q": 0, "a": 3})                           # konsol, uçta F: M = FL, δ = FL³/3EI
+    check("konsol M_A", abs(r["MA"]), 30)
+    check("konsol δ", r["delta"], 10e3 * 27 / (3 * EI) * 1000)
+    r = B["beam"].run({"support": 3, "F": 0})                                 # iki ucu ankastre, q: M_uç = qL²/12
+    check("ankastre M_A", abs(r["MA"]), 2 * 9 / 12)
+    check("ankastre δ = qL⁴/384EI", r["delta"], 2e3 * 81 / (384 * EI) * 1000)
+    c_ = B["column"]
+    for v in ({}, {"L": 5}):
+        r = c_.run(v)
+        E = 210000
+        want = (math.pi ** 2 * E / r["lam"] ** 2 if r["lam"] >= r["lam1"]
+                else 235 - (235 * r["lam"] / (2 * math.pi)) ** 2 / E)
+        check(f"burkulma σ_k (λ = {r['lam']:.0f})", r["sk"], want)
+        check("burkulma F_k = σ_k·A", r["Fk"], r["sk"] * r["A"] * 100 / 1000)
+    r = B["torsion"].run({})
+    check("burulma τ = 16T/πD³", r["tau"], 16 * 500e3 / (math.pi * 40 ** 3))
+    check("burulma φ = TL/GI_p", r["phi"], math.degrees(500e3 * 1000 / (80000 * math.pi * 40 ** 4 / 32)))
+    r = B["combined"].run({})
+    check("Mohr σ₁", r["s1"], 30 + math.hypot(50, 40))
+    check("Mohr θ_p", r["tp"], math.degrees(math.atan2(80, 100)) / 2)
+    check("von Mises", r["vm"], math.sqrt(80 ** 2 + 20 ** 2 + 80 * 20 + 3 * 40 ** 2))
+    r = B["vessel"].run({})
+    check("kap σ_t = pD/2tz", r["st"], 1.6 * 500 / (2 * 6 * 0.85))
+    check("kap σ_a = σ_t/2", r["sa"], r["st"] / 2)
+    r = B["pipe_system"].run({})
+    check("hat v = Q/A", r["v"], 30 / 3600 / (math.pi * 0.04 ** 2))
+    check("hat H = Δz + h_f + h_m", r["H"], 15 + r["hf"] + r["hm"])
+    check("hat h_m = ΣK·v²/2g", r["hm"], r["K"] * r["v"] ** 2 / (2 * 9.80665))
+    r = B["orifice"].run({})
+    check("orifis Q = C·E·A·√(2Δp/ρ)", r["Q"],
+          r["C"] * r["E"] * math.pi * 0.06 ** 2 / 4 * math.sqrt(2 * 25e3 / 998) * 3600)
+    check("orifis E = 1/√(1−β⁴)", r["E"], 1 / math.sqrt(1 - 0.6 ** 4))
+
+    # uygunluk denetimleri: varsayılanlar uygun, aşırı yükte BAD; her hesabın bölümleri tüm girdileri kapsar
+    assert checks.worst(checks.run(B["beam"], B["beam"].defaults(), B["beam"].run({}))) == checks.OK
+    v = dict(B["beam"].defaults(), F=200)
+    assert checks.worst(checks.run(B["beam"], v, B["beam"].run(v))) == checks.BAD
+    v = dict(B["column"].defaults(), F=200)
+    assert checks.worst(checks.run(B["column"], v, B["column"].run(v))) == checks.BAD
+    for c in calc.CALCS:
+        r = c.run(c.defaults())
+        for lv, msg in checks.run(c, c.defaults(), r):
+            assert lv in (checks.OK, checks.WARN, checks.BAD) and len(msg) == 2, c.id
+        for which, items in (("in", c.inputs), ("out", c.outputs)):
+            got = [x.key for _n, xs in groups.sections(c, which) for x in xs]
+            assert got == [x.key for x in items], f"{c.id}: bölümler {which}"
+    assert all(cid in calc.BY_ID for cid in checks.CHECKS), "denetimi olan bilinmeyen hesap"
+    assert all(cid in calc.BY_ID for cid in groups.GROUPS), "bölümü olan bilinmeyen hesap"
+    assert formula_html("M_d1·i < σ_em") == "M<sub>d1</sub>·i &lt; σ<sub>em</sub>", formula_html("M_d1·i < σ_em")
+
+    # proje dosyası: yaz → oku aynı; bilinmeyen anahtar / hesap atılır; yabancı dosya ProjectError
+    d = os.environ["TEMIRKAPIG_DATA_DIR"]
+    data = project.dump("beam", {"beam": {"L": 4, "zzz": 1}, "nope": {"a": 1}}, {"beam": {"L": 3}}, "not")
+    path = project.save(os.path.join(d, "deneme"), data)
+    assert path.endswith(project.EXT)
+    back = project.load(path)
+    assert back == {"calc": "beam", "inputs": {"beam": {"L": 4.0}}, "pins": {"beam": {"L": 3.0}}, "note": "not"}, back
+    bad = os.path.join(d, "yabanci.tmrkpg")
+    open(bad, "w", encoding="utf-8").write("{}")
+    try:
+        project.load(bad)
+        raise AssertionError("yabancı dosya kabul edildi")
+    except project.ProjectError:
+        pass
+    print("ok   mukavemet, akışkanlar, denetimler, proje dosyası")
 
 
 def electro(app):

@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from . import mesh as M
+from . import parts3d as PT
 from .calc import charts as C
 from .calc.steel_data import STEELS
 from .scene3d_turbo import board_box, revolve, sphere, spin
@@ -88,10 +89,26 @@ def moody(S):
 # ---------------------------------------------------------------- demir – karbon
 def _heat_spec(S, c, T, key):
     """Ocak içinde ısıtılan numune; sıcaklığı yazılı."""
-    S.add("furnace", M.box(-150, -110, -110, 150, -96, 110) + M.box(-150, 96, -110, 150, 110, 110)
-          + M.box(-150, -110, -110, 150, 110, -96), "light", explode=(0, 0, -120))
-    for k in range(5):
-        S.line([(-130 + 65 * k, -92, 60), (-130 + 65 * k, 92, 60)], None, "thin")
+    # hazne fırını: yalıtımlı gövde (önü açık), ön çerçeve, sol yanda kumanda kutusu
+    fur = [M.box(-190, -140, -130, 190, -96, 110), M.box(-190, 96, -130, 190, 140, 110), M.box(-190, -96, -130, 190, 96, -96),
+           M.box(-190, -96, -96, -150, 96, 110), M.box(150, -96, -96, 190, 96, 110),
+           M.box(-196, -146, 110, 196, -96, 120), M.box(-196, 96, 110, 196, 146, 120),
+           M.box(-196, -96, 110, -150, 96, 120), M.box(150, -96, 110, 196, 96, 120),
+           M.box(-150, -100, -96, 150, -96, 96)]
+    for x in (-170, 170):                                       # menteşeler
+        fur.append(M.cylinder((x, -146, 122), (x, -120, 122), 6, 12))
+    fur += [M.box(-240, -60, -40, -190, 110, 70), M.box(-243, 60, -10, -240, 95, 40)]
+    for k, y in enumerate((20, -10, -40)):
+        fur.append(M.cylinder((-240, y, 15), (-250, y, 15), 7 if k else 9, 16))
+    S.add("furnace", M.join(fur), "light", explode=(0, 0, -120))
+    # ısıtıcı teller: yan duvarlarda derinlik boyunca sarmal
+    coils = []
+    for x in (-138, 138):
+        for y in (-55, 55):
+            t = np.linspace(0, 2 * math.pi * 18, 18 * 14)
+            path = np.c_[x + 7 * np.cos(t), y + 7 * np.sin(t), np.linspace(-88, 98, len(t))]
+            coils.append(M.sweep(path, 1.6, 5))
+    S.add("heater", M.join(coils), "metal", explode=(0, 0, -120))
     S.add("specimen", _x(M.cylinder((0, 0, -120), (0, 0, 120), 34, 40)), "dark", keys=(key,), explode=(0, 0, 160))
     S.text((0, 150, 0), f"{T:.0f} °C  ·  %C {c:g}".replace(".", ","), key, "specimen", 10)
 
@@ -157,12 +174,36 @@ def ttt_cct(S):
     tank = M.join([M.box(-W_ / 2, -H_, -D_ / 2, W_ / 2, -H_ + 12, D_ / 2),
                    M.box(-W_ / 2, -H_, -D_ / 2, -W_ / 2 + 12, 0, D_ / 2), M.box(W_ / 2 - 12, -H_, -D_ / 2, W_ / 2, 0, D_ / 2),
                    M.box(-W_ / 2, -H_, -D_ / 2, W_ / 2, 0, -D_ / 2 + 12)])
+    tank = tank + M.join([M.box(-W_ / 2 - 8, -10, -D_ / 2 - 8, W_ / 2 + 8, 0, -D_ / 2 + 12),
+                          M.box(-W_ / 2 - 8, -10, D_ / 2 - 12, W_ / 2 + 8, 0, D_ / 2 + 8),
+                          M.box(-W_ / 2 - 8, -10, -D_ / 2, -W_ / 2 + 12, 0, D_ / 2),
+                          M.box(W_ / 2 - 12, -10, -D_ / 2, W_ / 2 + 8, 0, D_ / 2)])
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            tank = tank + M.box(sx * W_ / 2 - 14 * (sx > 0), -H_ - 30, sz * D_ / 2 - 14 * (sz > 0),
+                                sx * W_ / 2 + 14 * (sx < 0), -H_, sz * D_ / 2 + 14 * (sz < 0))
+    tank = tank + M.cylinder((W_ / 2, -H_ + 30, 40), (W_ / 2 + 30, -H_ + 30, 40), 8, 16) \
+        + M.cylinder((W_ / 2 + 22, -H_ + 30, 40), (W_ / 2 + 22, -H_ + 52, 40), 3, 8) \
+        + M.box(W_ / 2 + 12, -H_ + 50, 30, W_ / 2 + 32, -H_ + 54, 50)
     S.add("tank", tank, "light", keys=("rate",), explode=(0, -120, 0))
+    # vinç: dikme + kol + makara kutusu (sabit)
+    S.add("hoist", M.box(-W_ / 2 - 60, -H_ - 30, -20, -W_ / 2 - 30, 470, 20) + M.box(-W_ / 2 - 60, 440, -16, 40, 470, 16)
+          + M.box(-30, 400, -30, 30, 440, 30) + M.box(-W_ / 2 - 90, -H_ - 30, -60, -W_ / 2, -H_ - 20, 60)
+          + M.prism([(-W_ / 2 - 30, 440), (-W_ / 2 - 30, 380), (-W_ / 2 + 30, 440)], -10, 10), "dark")
     S.add("bath", M.box(-W_ / 2 + 12, -H_ + 12, -D_ / 2 + 12, W_ / 2 - 12, -40, D_ / 2 - 12), "metal", keys=("rate",),
           explode=(0, -120, 0))
     dip = lambda ph: (np.eye(3), np.array([0.0, -130 * (0.5 - 0.5 * math.cos(ph * 0.5)), 0.0]))
     S.add("specimen", M.cylinder((0, 20, 0), (0, 200, 0), 28, 32), "dark", keys=("HV",), motion=dip)
-    S.add("tong", M.cylinder((0, 200, 0), (0, 300, 0), 6, 12), "light", motion=dip)
+    tong = sphere((0, 268, 0), 7, 8)                                                  # kanca gözü
+    dd = lambda ph: 130 * (0.5 - 0.5 * math.cos(ph * 0.5))
+    S.add("rope", M.cylinder((0, 268, 0), (0, 400, 0), 2.5, 8), "light",
+          motion=lambda ph: (np.diag([1.0, (132 + dd(ph)) / 132, 1.0]),
+                             np.array([0.0, 400 * (1 - (132 + dd(ph)) / 132), 0.0])))
+    for sx in (-1, 1):                                          # maşa kolları numuneyi kavrar
+        tong = tong + M.prism([(sx * 4, 262), (sx * 34, 175), (sx * 26, 172), (sx * 2, 250)][::sx], -4, 4) \
+            + M.box(sx * 34 - 4 * (sx > 0), 150, -10, sx * 34 + 4 * (sx < 0), 178, 10)
+    tong = tong + M.cylinder((0, 252, -6), (0, 252, 6), 6, 12)
+    S.add("tong", tong, "light", motion=dip)
     nm = next(n for k, n, t in C.MEDIA if abs(t - r["tau"]) < 1e-9)
     S.text((0, -H_ - 40, 0), (nm[0] if S.is_tr else nm[1]) if round(v["mode"]) == 1 else f"{v['Th']:.0f} °C", "rate", size=10)
     S.anchor("rate", (W_ / 2, -40, 0))
@@ -270,12 +311,46 @@ def steel_lib(S):
         revolve(prof, 48).rotated(M.axis_rot(XA, -math.pi / 2))
     pull = lambda ph: (np.eye(3), np.array([0.0, 12 * (0.5 - 0.5 * math.cos(ph)), 0.0]))
     S.add("specimen", spec, "metal", keys=("rm", "rp", "A"))
-    S.add("grip_low", M.box(-50, -L0 / 2 - 140, -40, 50, -L0 / 2 - 40, 40), "dark", explode=(0, -80, 0))
-    S.add("grip_up", M.box(-50, L0 / 2 + 40, -40, 50, L0 / 2 + 140, 40), "dark", motion=pull, explode=(0, 80, 0))
-    S.add("frame", M.box(-160, -L0 / 2 - 190, -40, 160, -L0 / 2 - 140, 40) + M.box(-160, -L0 / 2 - 190, -40, -130, L0 / 2 + 220, 40)
-          + M.box(130, -L0 / 2 - 190, -40, 160, L0 / 2 + 220, 40), "light", explode=(0, 0, -100))
-    S.add("arrow", M.arrow((0, L0 / 2 + 150, 0), (0, L0 / 2 + 230, 0), 6), "dark", keys=("sall",), motion=pull)
-    S.text((0, L0 / 2 + 250, 0), f"{m['product']} · {m['state']}", None, size=10)
+    def grip(y0, y1, sg):
+        """Kama çeneli tutucu: gövde + iki kama çene (dişli yüz) + kapak cıvataları."""
+        g = M.box(-50, y0, -40, 50, y1, 40)
+        ym = (y0 + y1) / 2
+        for sx in (-1, 1):
+            g = g + M.prism([(sx * 18, ym - 45), (sx * 40, ym - 45), (sx * 30, ym + 45), (sx * 18, ym + 45)][::sx],
+                            41, 47)
+            for k in range(7):
+                yy = ym - 40 + 13 * k
+                g = g + M.box(sx * 17 - 1, yy, 41, sx * 17 + 1, yy + 5, 47)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                g = g + M.cylinder((sx * 38, y1 if sg > 0 else y0, sz * 28),
+                                   (sx * 38, (y1 + 6) if sg > 0 else (y0 - 6), sz * 28), 6, 12)
+        return g
+
+    yb, yt = -L0 / 2 - 190, L0 / 2 + 300
+    S.add("grip_low", grip(-L0 / 2 - 140, -L0 / 2 - 40, -1) + M.cylinder((0, yb, 0), (0, -L0 / 2 - 146, 0), 32, 32),
+          "dark", explode=(0, -80, 0))
+    S.add("grip_up", grip(L0 / 2 + 40, L0 / 2 + 140, 1) + M.cylinder((0, L0 / 2 + 146, 0), (0, L0 / 2 + 170, 0), 30, 32)
+          + M.box(-190, L0 / 2 + 170, -45, 190, L0 / 2 + 205, 45)
+          + M.tube((-150, L0 / 2 + 165, 0), (-150, L0 / 2 + 210, 0), 30, 18, 28)
+          + M.tube((150, L0 / 2 + 165, 0), (150, L0 / 2 + 210, 0), 30, 18, 28), "dark", motion=pull,
+          explode=(0, 80, 0))
+    frame = [M.box(-230, yb - 70, -90, 230, yb, 90), M.box(-190, yt, -45, 190, yt + 45, 45)]
+    for x in (-150, 150):                                       # vidalı sütunlar
+        frame.append(M.cylinder((x, yb, 0), (x, yt, 0), 17, 24))
+        frame.append(M.cylinder((x, yb, 0), (x, yb + 16, 0), 28, 24))
+        for y in np.arange(yb + 30, yt - 10, 14):
+            frame.append(M.cylinder((x, y, 0), (x, y + 4, 0), 18.5, 24))
+    frame.append(M.box(230, yb - 70, -60, 300, yb + 140, 60))   # kumanda kutusu
+    frame.append(M.box(300, yb + 60, -40, 304, yb + 120, 20))
+    S.add("frame", M.join(frame), "light", explode=(0, 0, -100))
+    # ekstansometre: ölçü boyu uçlarında bıçaklar, gövde yanda
+    ext = (M.box(d0 / 2 + 2, -L0 / 4 - 4, -6, d0 / 2 + 40, -L0 / 4 + 4, 6) + M.box(d0 / 2 + 2, L0 / 4 - 4, -6, d0 / 2 + 40,
+                                                                                    L0 / 4 + 4, 6)
+           + M.box(d0 / 2 + 34, -L0 / 4, -10, d0 / 2 + 54, L0 / 4, 10))
+    S.add("extenso", ext, "dark", explode=(80, 0, 0))
+    S.add("arrow", M.arrow((0, L0 / 2 + 215, 0), (0, L0 / 2 + 290, 0), 6), "dark", keys=("sall",), motion=pull)
+    S.text((0, yt + 80, 0), f"{m['product']} · {m['state']}", None, size=10)
     S.anchor("rm", (d0 / 2, 0, 0))
     S.anchor("rp", (d0 / 2, L0 / 4, 0))
     S.anchor("A", (d0 / 2, -L0 / 4, 0))

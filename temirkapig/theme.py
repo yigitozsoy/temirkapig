@@ -72,6 +72,13 @@ def canvas_colors():
     }
 
 
+def status():
+    """Denetim renkleri (uygun / dikkat / yetersiz): yalnız simgede ve kart kenarında; metin normal renkte."""
+    if is_dark():
+        return {"ok": "#5cbf7f", "warn": "#e2a640", "bad": "#ef6b67"}
+    return {"ok": "#2f8f52", "warn": "#b9770e", "bad": "#cc3b37"}
+
+
 def tinted(path, height, dpr=1.0, col=None):
     """Logoyu (beyaz, saydam PNG) verilen renge boyar."""
     pm = QPixmap(path)
@@ -94,6 +101,7 @@ def stylesheet():
     acc = accent()
     h, hf = hl(), hl_fg()
     panel = c["card"] if is_dark() else c["bg2"]
+    st = status()
     return f"""
 * {{ font-family: "Segoe UI Variable Text", "Segoe UI"; font-size: 9.5pt; color: {c['text']}; }}
 QMainWindow, #Root {{ background: {c['bg']}; }}
@@ -120,6 +128,12 @@ QSplitter::handle {{ background: {c['divider']}; }}
 QPushButton#Tool {{ background: transparent; border: none; border-radius: 6px; min-height: 30px; padding: 0; }}
 QPushButton#Tool:hover {{ background: {c['hover']}; }}
 QPushButton#Tool:checked {{ background: {c['selected']}; }}
+QPushButton#Tool::menu-indicator {{ image: none; width: 0; }}
+QMenu#Menu {{ background: {panel}; border: 1px solid {c['divider']}; border-radius: 8px; padding: 4px; }}
+QMenu#Menu::item {{ padding: 6px 28px 6px 12px; border-radius: 5px; background: transparent; }}
+QMenu#Menu::item:selected {{ background: {c['hover']}; }}
+QMenu#Menu::separator {{ height: 1px; background: {c['divider']}; margin: 4px 6px; }}
+#IconBtnBox:checked {{ background: {c['selected']}; color: {c['text']}; }}
 #ToolGlyph {{ font-family: {ICON}; font-size: 10.5pt; color: {c['text2']}; background: transparent; }}
 #ToolText {{ background: transparent; }}
 #Search {{ background: {c['input_bg']}; border: 1px solid {c['input_border']}; border-radius: 8px; min-height: 30px;
@@ -156,6 +170,24 @@ QTreeWidget#Tree::branch:hover {{ background: {c['hover']}; }}
 #Row[sel="true"] #RowName, #Row[sel="true"] #Sym {{ color: {c['text']}; }}
 #FormulaBig {{ font-family: "Cambria Math", "Segoe UI"; font-size: 12pt; }}
 #Error {{ color: {c['text2']}; }}
+#Verdict {{ background: {c['surface']}; border-radius: 8px; border-left: 3px solid {c['text3']}; }}
+#Verdict[level="ok"] {{ border-left-color: {st['ok']}; }}
+#Verdict[level="warn"] {{ border-left-color: {st['warn']}; }}
+#Verdict[level="bad"] {{ border-left-color: {st['bad']}; }}
+#VGlyph, #VGlyphSmall {{ font-family: {ICON}; font-size: 11pt; background: transparent; }}
+#VGlyphSmall {{ font-size: 8.5pt; padding-top: 3px; }}
+#VGlyph[level="ok"], #VGlyphSmall[level="ok"] {{ color: {st['ok']}; }}
+#VGlyph[level="warn"], #VGlyphSmall[level="warn"] {{ color: {st['warn']}; }}
+#VGlyph[level="bad"], #VGlyphSmall[level="bad"] {{ color: {st['bad']}; }}
+#VTitle {{ font-weight: 600; background: transparent; }}
+#VText {{ background: transparent; }}
+#VTextOk {{ color: {c['text2']}; background: transparent; font-size: 9pt; }}
+QPushButton#GroupHead {{ background: transparent; border: none; border-radius: 6px; min-height: 26px; padding: 0; text-align: left; }}
+QPushButton#GroupHead:hover {{ background: {c['hover']}; }}
+#GroupGlyph {{ font-family: {ICON}; font-size: 7.5pt; color: {c['text3']}; background: transparent; }}
+#GroupText {{ color: {c['text2']}; font-size: 8.5pt; font-weight: 600; background: transparent; letter-spacing: 0.3px; }}
+#RefVal {{ color: {c['text3']}; background: transparent; }}
+#Value[changed="true"] {{ text-decoration: underline; }}
 QTabBar#Tabs {{ background: transparent; }}
 QTabBar#Tabs::tab {{ background: transparent; border: none; padding: 10px 12px 8px 12px; color: {c['text2']};
                     border-bottom: 2px solid transparent; }}

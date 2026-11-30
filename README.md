@@ -9,6 +9,10 @@ makine dinamiği, mukavemet, ısı transferi. Her hesap numaralı parçalarıyla
 ya da sonuç tablosunda seçince üçünde birden vurgulanır. Dişliler gerçek evolvent profilli; "Oynat" ile çevrim
 oranlarına göre birbirine geçerek döner, malzeme ve kalite (DIN 3961) seçilerek mukavemet denetlenir. "Sonuçları kopyala" girdi ve sonuçları metin olarak panoya alır.
 
+Her sonucun üstünde uygunluk özeti (güvenlik katsayıları, sınır değerler, uyarılar) durur. Çalışma `.tmrkpg` proje
+dosyasına kaydedilip yeniden açılır (Ctrl+S / Ctrl+O, geri al Ctrl+Z); bir sonucu "sabitleyip" girdileri değiştirerek iki
+durumu yan yana karşılaştırabilir, hesabı çizimi ve formülleriyle PDF rapor olarak alabilirsiniz (Ctrl+P).
+
 tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ayarlanır.
 
 ## Hesaplar (0.2)
@@ -20,6 +24,8 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 | | Otto ve Diesel çevrimi (p–v diyagramı, ortalama efektif basınç) |
 | | Brayton çevrimi (gaz türbini, kayıplar, rejeneratör) |
 | Akışkanlar mekaniği | Boruda basınç kaybı (Reynolds, Darcy–Weisbach, Swamee–Jain) |
+| | Boru hattı ve pompa gücü (dirsek / vana / çekvalf kayıpları, yükseklik ve basınç farkı, mil gücü) |
+| | Debi ölçümü: orifis, lüle, venturi (ISO 5167 boşalma katsayısı, kalıcı basınç kaybı) |
 | Pompa ve türbinler | Santrifüj pompa çarkı (giriş / çıkış hız üçgenleri, Euler denklemi, Wiesner kayması, güç) |
 | | Pompa çalışma noktası (pompa ve tesisat eğrileri, tek / paralel / seri bağlama) |
 | | Özgül hız ve kavitasyon (n_q, çark tipi, NPSH_mevcut / NPSH_gerekli) |
@@ -49,7 +55,11 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 | Mekanizmalar | Dört çubuk mekanizması (Grashof, konum / hız / ivme, iletim açısı, bağlama eğrisi, hızlı dönüş oranı) |
 | | Krank-biyel mekanizması (piston yolu / hızı / ivmesi, gaz ve atalet kuvvetleri, krank momenti) |
 | Makine dinamiği | Tek serbestlik dereceli titreşim (doğal frekans, sönüm oranı) |
-| Mukavemet | Basit mesnetli kiriş, ortada tekil yük |
+| Mukavemet | Kiriş (basit mesnetli / konsol / iki ucu ankastre; tekil + yayılı yük; dikdörtgen, dolu / boru, IPE kesit; V, M, sehim diyagramları) |
+| | Burkulma (Euler ve Johnson, uç bağlantısına göre burkulma boyu, narinlik, güvenlik) |
+| | Burulma (dolu ve içi boş mil, kayma gerilmesi, burulma açısı, gereken çap) |
+| | Düzlem gerilme ve Mohr dairesi (asal gerilmeler, von Mises, Tresca) |
+| | Basınçlı kap (ince cidar ve Lamé, kaynak verimi, gereken et kalınlığı) |
 | Isı transferi | Düzlem duvarda iletim |
 | Diyagramlar | Moody diyagramı (Colebrook, Swamee–Jain, Haaland, tam pürüzlü sınır) |
 | | Demir–karbon faz diyagramı (bölge, kaldıraç kuralı, oda sıcaklığı mikroyapısı) |

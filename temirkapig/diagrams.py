@@ -365,86 +365,6 @@ def sdof(ctx):
     ctx.part("m", cx - 110, my1 - 15, cx - 170, my1 + 50)
 
 
-# ---------------------------------------------------------------- kiriş
-def beam(ctx):
-
-    x0, x1, y0, y1 = 150, 850, 250, 280
-    yc = (y0 + y1) / 2
-    mid = (x0 + x1) / 2
-    ctx.rect(x0, y0, x1 - x0, y1 - y0, None, "line", "fill")
-    if ctx.on("sigma"):
-        ctx.line(mid - 70, y0, mid + 70, y0, "sigma")
-        ctx.line(mid - 70, y1, mid + 70, y1, "sigma")
-    if ctx.axes:
-        ctx.line(x0 - 30, yc, x1 + 30, yc, kind="center")
-        ctx.line(mid, 120, mid, 560, kind="center")
-    # mesnetler
-    for x, roller in ((x0, False), (x1, True)):
-        ctx.poly([(x, y1), (x - 20, y1 + 32), (x + 20, y1 + 32)], None, "line", closed=True, fill="fill")
-        gy = y1 + 32
-        if roller:
-            for dx in (-10, 10):
-                ctx.circle(x + dx, gy + 6, 6, None, "line", "fill")
-            gy += 12
-        ground = QPainterPath()
-        ground.addRect(QRectF(x - 30, gy, 60, 9))
-        ctx.hatch(ground, None, 7)
-        ctx.line(x - 30, gy, x + 30, gy, kind="line")
-        ctx.arrow(x, gy + 70, x, gy + 14, "R", "ink", 12, 1.8)
-        ctx.text(x + 12, gy + 52, "R", "R", "l", 10)
-    # yük
-    ctx.arrow(mid, 140, mid, y0 - 2, "F", "ink", 14, 2.2)
-    ctx.text(mid + 14, 150, "F", "F", "l", 11, "ink")
-    # sehim eğrisi (abartılı)
-    amp = 38
-    pts = []
-    for k in range(81):
-        xi = k / 80
-        e = xi if xi <= 0.5 else 1 - xi
-        pts.append((x0 + (x1 - x0) * xi, yc + amp * (3 * e - 4 * e ** 3)))
-    ctx.poly(pts, "delta", "dim", style=Qt.PenStyle.DashLine)
-    if ctx.dims or ctx.on("delta"):
-        ctx.line(mid + 40, yc, mid + 40, yc + amp, "delta", "dim")
-        ctx.head(mid + 40, yc + amp - 10, mid + 40, yc + amp, "delta", "dim", 8)
-        ctx.text(mid + 50, yc + amp + 14, "δ", "delta", "l", 10)
-    # mesnette dönme
-    th = math.atan(3 * amp / (x1 - x0))
-    if ctx.on("theta") or ctx.dims:
-        arc = QPainterPath()
-        R = 70
-        arc.arcMoveTo(QRectF(x0 - R, yc - R, 2 * R, 2 * R), 0)
-        arc.arcTo(QRectF(x0 - R, yc - R, 2 * R, 2 * R), 0, -math.degrees(th))
-        ctx.path(arc, "theta", None, "dim")
-        ctx.text(x0 + R + 10, yc + 18, "θ", "theta", "l", 10)
-    # moment diyagramı
-    by, mh = 440, 100
-    mp = QPainterPath(QPointF(x0, by))
-    mp.lineTo(mid, by + mh)
-    mp.lineTo(x1, by)
-    mp.closeSubpath()
-    ctx.path(mp, "M", "bg2", "line")
-    for k in range(1, 24):
-        x = x0 + (x1 - x0) * k / 24
-        e = min(x - x0, x1 - x) / ((x1 - x0) / 2)
-        ctx.line(x, by, x, by + mh * e, "M" if ctx.on("M") else None, "faint", w=0.8)
-    ctx.line(x0 - 20, by, x1 + 20, by, kind="line")
-    ctx.text(mid + 12, by + mh + 16, "M_max", "M", "l", 10)
-    ctx.text(x0 - 26, by, "M", None, "r", 10)
-    # açıklık ölçüsü
-    yl = 585
-    ctx.ext(x0, y1 + 50, x0, yl + 6, "L")
-    ctx.ext(x1, y1 + 62, x1, yl + 6, "L")
-    ctx.dim(x0, yl, x1, yl, ctx.lab("L"), "L", side=-1)
-
-    ctx.part("F", mid, 190, mid - 70, 130)
-    ctx.part("R", x1, y1 + 90, x1 + 70, y1 + 120)
-    ctx.part("M", mid + 160, by + mh * 0.54, mid + 250, by + mh + 8)
-    ctx.part("delta", x0 + (x1 - x0) * 0.72, yc + amp * 0.85, x0 + (x1 - x0) * 0.8, yc + 120)
-    ctx.part("theta", x0 + 66, yc + 12, x0 + 40, yc - 90)
-    ctx.part("sigma", mid + 60, y0, mid + 120, y0 - 70)
-    ctx.part("L", x0 + 120, yl, x0 + 120, yl - 36)
-
-
 # ---------------------------------------------------------------- düzlem duvar
 def wall(ctx):
     v = ctx.v
@@ -557,7 +477,6 @@ def carnot(ctx):
 DIAGRAMS = {
     "pipe_loss": (pipe, ["d", "L", "v", "dp", "eps", "q"]),
     "sdof": (sdof, ["m", "k", "c", "zeta", "wd"]),
-    "beam_center": (beam, ["F", "R", "M", "delta", "theta", "sigma", "L"]),
     "plane_wall": (wall, ["L", "k", "t1", "t2", "q", "qf", "R"]),
     "carnot": (carnot, ["thk", "tlk", "eta", "copr", "cophp"]),
 }
@@ -582,6 +501,8 @@ from .diagrams_charts import CHART_DIAGRAMS  # noqa: E402
 DIAGRAMS.update(CHART_DIAGRAMS)
 from .diagrams_elem import ELEM_DIAGRAMS  # noqa: E402
 DIAGRAMS.update(ELEM_DIAGRAMS)
+from .diagrams_strength import STRENGTH_DIAGRAMS  # noqa: E402
+DIAGRAMS.update(STRENGTH_DIAGRAMS)
 
 
 def keys(cid):
