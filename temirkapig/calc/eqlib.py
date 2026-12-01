@@ -21,6 +21,7 @@ class Fn:
     cat: str
     doc: tuple                  # (TR, EN)
     unit: str = ""
+    spec: object = None         # ilk bağımsız değişken ad ise (tür / yakıt): ad → anahtar çözücüsü (CalcError atar)
 
     def sig(self, name):
         return f"{name}({', '.join(self.args) if self.args != ('*',) else 'a, b, …'})"
@@ -35,6 +36,8 @@ CATS = {
     "liquid": ("Sıvı su (0–200 °C)", "Liquid water (0–200 °C)"),
     "air": ("Hava (1 atm özellikleri)", "Air (1 atm properties)"),
     "psy": ("Nemli hava", "Moist air"),
+    "gas": ("İdeal gazlar (NASA)", "Ideal gases (NASA)"),
+    "comb": ("Yanma", "Combustion"),
 }
 
 
@@ -306,6 +309,74 @@ _reg("T_wb", lambda T, RH, P: charts.t_wet(T, _w(T, RH, P), P), ("T", "RH", "P")
      "wet-bulb temperature", "°C")
 _reg("P_ws", lambda T: charts.p_ws(T), ("T",), "psy", "doymuş su buharı basıncı (Hyland–Wexler)",
      "saturation vapour pressure (Hyland–Wexler)", "kPa")
+
+
+# ------------------------------------------------------------------ ideal gazlar ve yanma (thermochem)
+# İlk bağımsız değişken tür / yakıt adıdır, tırnaksız yazılır: h_ig(CO2, T), T_ad(dogalgaz, 1.2, 25).
+from . import thermochem as _tc  # noqa: E402
+
+_FUEL_ALIAS = {"dogalgaz": "ng", "ng": "ng", "metan": "ch4", "propan": "c3h8", "butan": "c4h10", "lpg": "lpg",
+               "hidrojen": "h2", "biyogaz": "biogas", "amonyak": "nh3", "benzin": "gasoline", "motorin": "diesel",
+               "dizel": "diesel", "kerosen": "kerosene", "fueloil": "fueloil", "oktan": "octane", "etanol": "ethanol",
+               "metanol": "methanol", "linyit": "lignite", "taskomuru": "coal", "komur": "coal", "odun": "wood"}
+_FUEL_CACHE = {}
+
+
+def _fuel(name):
+    """Yakıt adı (dogalgaz, motorin, …) ya da tür adı (CH4, C3H8, H2, …) → thermochem.Fuel."""
+    k = str(name).lower()
+    if k in _FUEL_ALIAS:
+        return _tc.FUEL_BY[_FUEL_ALIAS[k]]
+    try:
+        sp = _tc.species(name)
+    except Exception:                                   # noqa: BLE001
+        from .base import CalcError
+        raise CalcError(f"bilinmeyen yakıt {name} (ör. dogalgaz, motorin, benzin, linyit, CH4, C3H8, H2)",
+                        f"unknown fuel {name} (e.g. dogalgaz, motorin, benzin, linyit, CH4, C3H8, H2)") from None
+    if sp not in _FUEL_CACHE:
+        _FUEL_CACHE[sp] = _tc.Fuel(sp, (sp, sp), "gas", mix={sp: 1.0})
+    return _FUEL_CACHE[sp]
+
+
+def _fuel_key(name):
+    _fuel(name)
+    return str(name)
+
+
+def _gas(name, f, args, tr, en, unit=""):
+    FUNCS[name] = Fn(f, ("tür",) + tuple(args), "gas", (tr, en), unit, _tc.species)
+
+
+def _comb(name, f, args, tr, en, unit=""):
+    FUNCS[name] = Fn(f, ("yakıt",) + tuple(args), "comb", (tr, en), unit, _fuel_key)
+
+
+_gas("h_ig", lambda s, T: _tc.h(s, T + K0), ("T",), "entalpi (oluşum dahil, 25 °C'de elementler 0)",
+     "enthalpy (incl. formation, elements 0 at 25 °C)", "kJ/kmol")
+_gas("hs_ig", lambda s, T: _tc.h(s, T + K0) - _tc.hf(s), ("T",), "duyulur entalpi h − h_f", "sensible enthalpy h − h_f",
+     "kJ/kmol")
+_gas("cp_ig", lambda s, T: _tc.cp(s, T + K0), ("T",), "c_p", "c_p", "kJ/(kmol·K)")
+_gas("s_ig", lambda s, T, P: _tc.s(s, T + K0, P), ("T", "P"), "entropi (P kPa)", "entropy (P kPa)", "kJ/(kmol·K)")
+_gas("g_ig", lambda s, T: _tc.g0(s, T + K0), ("T",), "standart Gibbs enerjisi (1 bar)", "standard Gibbs energy (1 bar)",
+     "kJ/kmol")
+_gas("h_igm", lambda s, T: _tc.h(s, T + K0) / _tc.MW[s], ("T",), "entalpi, kütlece", "enthalpy, mass basis", "kJ/kg")
+_gas("cp_igm", lambda s, T: _tc.cp(s, T + K0) / _tc.MW[s], ("T",), "c_p, kütlece", "c_p, mass basis", "kJ/(kg·K)")
+_gas("s_igm", lambda s, T, P: _tc.s(s, T + K0, P) / _tc.MW[s], ("T", "P"), "entropi, kütlece", "entropy, mass basis",
+     "kJ/(kg·K)")
+_gas("MW", lambda s: _tc.MW[s], (), "mol kütlesi", "molar mass", "kg/kmol")
+_gas("hf", lambda s: _tc.hf(s), (), "oluşum entalpisi (25 °C)", "enthalpy of formation (25 °C)", "kJ/kmol")
+_comb("LHV", lambda f: _fuel(f).lhv(), (), "alt ısıl değer", "lower heating value", "MJ/kg")
+_comb("HHV", lambda f: _fuel(f).hhv(), (), "üst ısıl değer", "higher heating value", "MJ/kg")
+_comb("AF_st", lambda f: _tc.burn(_fuel(f), 1.0).m_air_st, (), "stokiyometrik hava / yakıt (kuru)",
+      "stoichiometric air–fuel ratio (dry)", "kg/kg")
+_comb("CO2_max", lambda f: 100 * _tc.co2_max(_fuel(f)), (), "λ = 1'de kuru CO₂", "dry CO₂ at λ = 1", "%")
+_comb("lambda_O2", lambda f, O2: _tc.lam_from_o2(_fuel(f), O2 / 100), ("O2",), "kuru O₂ ölçümünden λ",
+      "λ from dry O₂ reading", "")
+_comb("T_ad", lambda f, lam, Ta: _tc.flame(_fuel(f), lam, 298.15, Ta + K0, 101.325)[0] - K0, ("lam", "T_hava"),
+      "adyabatik alev sıcaklığı (denge, 1 atm, yakıt 25 °C)", "adiabatic flame temperature (equilibrium, 1 atm)", "°C")
+_comb("T_adc", lambda f, lam, Ta: _tc.flame(_fuel(f), lam, 298.15, Ta + K0, 101.325, equil=False)[0] - K0,
+      ("lam", "T_hava"), "adyabatik alev sıcaklığı (ayrışmasız)", "adiabatic flame temperature (no dissociation)",
+      "°C")
 
 
 def help_rows(tr=True):

@@ -1,6 +1,6 @@
 """Hesapların 2B çizimini (ve istenirse 3B görünümünü) PNG olarak yazar: gözle denetim için.
 
-Kullanım: python tests/render_views.py <çıktı klasörü> <hesap kimliği ...> [--3d] [--light] [--sel anahtar]
+Kullanım: python tests/render_views.py <çıktı klasörü> <hesap kimliği ...> [girdi=değer ...] [--3d] [--light] [--sel anahtar]
 Kimlik yerine modül adı da verilebilir (ör. power): o modüldeki bütün hesaplar. Gerçek yazı tipleri için
 QT_QPA_PLATFORM=windows kullanılır (offscreen'de metin kutu çıkar)."""
 import os
@@ -28,7 +28,10 @@ def main(argv):
     if "--sel" in argv:
         sel = argv[argv.index("--sel") + 1]
         args.remove(sel)
+    sets = {a.split("=", 1)[0]: float(a.split("=", 1)[1]) for a in args if "=" in a}
+    args = [a for a in args if "=" not in a]
     out, ids = args[0], args[1:]
+    tag = "".join(f"_{k}{v:g}" for k, v in sets.items())
     os.makedirs(out, exist_ok=True)
     if "--light" in flags:
         prefs.set("theme", "light")
@@ -40,6 +43,7 @@ def main(argv):
     for cid in todo:
         c = calc.BY_ID[cid]
         v = c.defaults()
+        v.update({k: x for k, x in sets.items() if k in v})
         try:
             r = c.run(v)
         except Exception as e:      # noqa: BLE001
@@ -65,7 +69,7 @@ def main(argv):
                     overlay.bubble(p, n, a, b, key == sel, False, cols)
             p.end()
             missing = [k for k in keys if k not in ctx.parts]
-            path = os.path.join(out, f"{cid}_2d.png")
+            path = os.path.join(out, f"{cid}{tag}_2d.png")
             img.save(path)
             print(f"{path}" + (f"  (çizimde olmayan: {missing})" if missing else ""))
         if "--3d" in flags:

@@ -111,6 +111,18 @@ h3 = h_moist(T3, w3)
 RH3 = RH_air(T3, w3, P)           // [%]
 T_dp3 = T_dew(T3, RH3)            // [°C]
 """),
+    (("Yanma: alev sıcaklığı ve hava fazlası", "Combustion: flame temperature and excess air"),
+     """// Propan + hava (λ hava fazlalık katsayısı), ayrışmasız tam yanma; h_ig oluşum entalpisini içerir
+// C3H8 + 5λ(O2 + 3,76 N2) → 3 CO2 + 4 H2O + 5(λ−1) O2 + 18,8λ N2
+lam = 1.3
+T_r = 25                                   // [°C] yakıt ve hava sıcaklığı
+H_r = h_ig(C3H8, T_r) + 5*lam*(h_ig(O2, T_r) + 3.76*h_ig(N2, T_r))
+H_p = 3*h_ig(CO2, T_p) + 4*h_ig(H2O, T_p) + 5*(lam - 1)*h_ig(O2, T_p) + 18.8*lam*h_ig(N2, T_p)
+H_r = H_p                                  // adyabatik: T_p bilinmeyen
+AF = 5*lam*4.76*28.851/MW(C3H8)            // [kg/kg]
+T_dengede = T_ad(C3H8, lam, T_r)            // [°C] ayrışmalı (denge) karşılaştırma
+H_u = LHV(C3H8)                            // [MJ/kg]
+"""),
     (("Doğrusal olmayan takım", "Nonlinear system"), """// Eşzamanlı çözüm: çember ile doğrunun kesişimi (tahmin Değişkenler sekmesinden)
 x^2 + y^2 = 25
 y = 2*x - 2

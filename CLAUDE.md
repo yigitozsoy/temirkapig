@@ -108,6 +108,19 @@ temirkapig/calc/eqlib.py çözücü işlevleri FUNCS (Fn: işlev, bağımsız de
 temirkapig/calc/expr.py  hesap girdisi olarak yazılan f(x) için güvenli derleyici (numpy dizileriyle), compile_expr
 temirkapig/calc/stats.py, numeric.py, linalg.py  bölüm "math" (Matematik ve Bilgisayar, Ctrl+3): ölçüm serisi + Chauvenet,
                          GUM belirsizlik yayılımı, sayısal integral, kök bulma, Ax = b, özdeğerler; çizimler diagrams_math.py
+temirkapig/calc/thermochem.py, thermo_data.py  ideal gaz termokimyası: NASA 7 katsayılı polinomlar (30 tür, NASA TM-4513,
+                         Cantera nasa_gas.yaml'dan; thermo_data.py'yi elle değiştirme), h oluşum dahil (kJ/kmol, T kelvin),
+                         kimyasal denge (CEA eleman potansiyeli Newton'u, equilibrium), adyabatik alev (flame), yakıtlar FUELS
+                         (gaz: tür karışımı, ısıl değer polinomdan; sıvı / katı: elementel analiz + H_u, oluşum entalpisi
+                         H_u'dan geri hesap), burn (λ ≥ 1 tam yanma; λ < 1 su gazı dengesi). Kuru hava O₂ + 3,76 N₂
+temirkapig/calc/combustion.py, diagrams_chem.py  "Kimya ve yanma" (module="chem"): yanma denklemi ve baca gazı, adyabatik alev
+                         sıcaklığı (denge + tam yanma, λ eğrisi), kazan verimi (dolaylı yöntem, Siegert, yoğuşma). Çözücü
+                         işlevleri eqlib'de: h_ig(CO2, T) gibi ilk bağımsız değişkeni ad olanlar Fn.spec ile (tür / yakıt adı)
+temirkapig/calc/ice.py, jet.py, diagrams_engine.py  "Motorlar ve itki" (module="engine"): ice_perf (dinamometre verisinden
+                         güç, p_me, b_e, λ_d, ısı bilançosu; p_mr yoksa Barnes-Moss), ice_sim (tek bölgeli kapalı çevrim AÖN→AÖN,
+                         RK4, Wiebe + Woschni, gazlar thermochem'den _Gas tablosu, ayrışma yok), turbojet / turbofan (ISA,
+                         Mattingly bileşen kayıpları; gaz modeli NASA ya da sabit c_p iki bölge, CASES ikincisini Mattingly
+                         τ–π dizisiyle doğrular). Motorlarda katı yakıt yok (fuel_inputs(solid=False)); elementel analiz sıvı sayılır
 temirkapig/calc/hvac.py, diagrams_hvac.py  "Isıtma, soğutma ve klima": EN 12831 ısı kaybı, ASHRAE CLTD soğutma yükü, EN 442
                          radyatör, EN 1264 yerden ısıtma, pompa + EN 12828 genleşme tankı, ısı pompası (EN 14825 bin SCOP),
                          güneş kolektörü (Liu–Jordan, EN 15316-4-3 f-chart). Katalog / iklim tabloları temsili, kaynak refs'te

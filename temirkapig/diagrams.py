@@ -518,7 +518,9 @@ from .diagrams_aero import AERO_DIAGRAMS  # noqa: E402
 from .diagrams_fracture import FRACTURE_DIAGRAMS  # noqa: E402
 from .diagrams_civil import CIVIL_DIAGRAMS  # noqa: E402
 from .diagrams_math import MATH_DIAGRAMS  # noqa: E402
-for _d in (HVAC_DIAGRAMS, AERO_DIAGRAMS, FRACTURE_DIAGRAMS, CIVIL_DIAGRAMS, MATH_DIAGRAMS):
+from .diagrams_chem import CHEM_DIAGRAMS  # noqa: E402
+from .diagrams_engine import ENGINE_DIAGRAMS  # noqa: E402
+for _d in (HVAC_DIAGRAMS, AERO_DIAGRAMS, FRACTURE_DIAGRAMS, CIVIL_DIAGRAMS, MATH_DIAGRAMS, CHEM_DIAGRAMS, ENGINE_DIAGRAMS):
     DIAGRAMS.update(_d)
 
 

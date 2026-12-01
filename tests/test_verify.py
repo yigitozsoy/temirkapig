@@ -60,7 +60,7 @@ def run(check):
         print("UYARI", w)
     # 0.6 hesaplarının hepsinin (kendi CASES listesini tutan yeni modüller hariç) en az bir örneği var
     new = {"power", "emach", "electronics", "welds", "fluidpower", "manuf", "heat", "dynamics",       # 0.7
-           "cvol", "flight", "ballistics", "fracture", "civil", "hvac", "stats", "numeric", "linalg"}  # 0.8
+           "cvol", "flight", "ballistics", "fracture", "civil", "hvac", "stats", "numeric", "linalg", "chem", "engine"}  # 0.8
     have = {k.calc for k in cases.CASES}
     old = [c.id for c in calc.CALCS if c.module not in new] + ["plane_wall", "sdof"]
     missing = [cid for cid in old if cid in calc.BY_ID and cid not in have]

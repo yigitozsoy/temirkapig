@@ -25,7 +25,7 @@ from .palette_cmd import fold
 ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"'
 PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "drives": "KZ", "mech": "ME", "dynamics": "MD", "strength": "MK", "heat": "IT", "charts": "DG", "mat": "MZ", "elem": "EL",
           "fluidpower": "HP", "welds": "KB", "manuf": "IM", "power": "ET", "emach": "EM", "electronics": "ED",
-          "cvol": "KH", "flight": "UC", "ballistics": "BL", "fracture": "KM", "civil": "BA", "hvac": "IK",
+          "chem": "YN", "engine": "MT", "cvol": "KH", "flight": "UC", "ballistics": "BL", "fracture": "KM", "civil": "BA", "hvac": "IK",
           "stats": "OV", "numeric": "SA", "linalg": "LC"}
 SECTIONS = ("mech", "elec", "math", "solver", "circuit")
 PAGE = {"circuit": 1, "solver": 2}                # hesap dışı bölümlerin sayfası (0: hesap sayfası)

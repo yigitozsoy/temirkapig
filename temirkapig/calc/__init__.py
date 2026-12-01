@@ -2,9 +2,9 @@
 
 Modül dosyası isteğe bağlı CASES (doğrulama örnekleri), CHECKS (uygunluk denetimleri) ve GROUPS (form bölümleri)
 tutabilir; burada ortak checks.CHECKS / groups.GROUPS sözlüklerine eklenir."""
-from . import (ballistics, bolts, cases, charts, civil, cvol, cycles, drives, dynamics, electronics, elements, emach, flight,
-               fluidpower, fluids, fracture, gears, heat, hvac, linalg, manuf, materials, mechanisms, numeric, power, shafts,
-               stats, strength, thermo, turbo, welds)
+from . import (ballistics, bolts, cases, charts, civil, combustion, cvol, cycles, drives, dynamics, electronics, elements, emach, flight,
+               fluidpower, fluids, fracture, gears, heat, hvac, ice, jet, linalg, manuf, materials, mechanisms, numeric, power,
+               shafts, stats, strength, thermo, turbo, welds)
 from . import checks as _checks
 from . import groups as _groups
 from .base import Calc, CalcError, Case, In, Out, fmt  # noqa: F401
@@ -12,6 +12,8 @@ from .base import Calc, CalcError, Case, In, Out, fmt  # noqa: F401
 # kimlik, (Türkçe, English); sıra = ağaç sırası
 MODULES = [
     ("thermo", ("Termodinamik", "Thermodynamics")),
+    ("chem", ("Kimya ve yanma", "Chemistry and combustion")),
+    ("engine", ("Motorlar ve itki", "Engines and propulsion")),
     ("fluids", ("Akışkanlar mekaniği", "Fluid mechanics")),
     ("cvol", ("Kontrol hacmi", "Control volume")),
     ("turbo", ("Pompa ve türbinler", "Pumps and turbines")),
@@ -44,7 +46,7 @@ MODULES = [
 # bölüm: "mech" (Makine), "elec" (Elektrik Elektronik) ya da "math" (Matematik ve Bilgisayar); listede olmayan "mech"
 SECTION = {"power": "elec", "emach": "elec", "electronics": "elec", "stats": "math", "numeric": "math", "linalg": "math"}
 
-_MODS = (thermo, cycles, fluids, cvol, turbo, fluidpower, gears, bolts, welds, shafts, drives, elements, mechanisms,
+_MODS = (thermo, cycles, combustion, ice, jet, fluids, cvol, turbo, fluidpower, gears, bolts, welds, shafts, drives, elements, mechanisms,
          dynamics, flight, ballistics, strength, fracture, civil, heat, hvac, manuf, charts, materials, power, emach,
          electronics, stats, numeric, linalg)
 CALCS = [c for m in _MODS for c in m.CALCS]

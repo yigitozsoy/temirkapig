@@ -96,11 +96,31 @@ def _compile(node, src, line):
             F = eqlib.FUNCS.get(name)
             if F is None:
                 raise bad(f"bilinmeyen işlev {name}", f"unknown function {name}")
-            args = [build(a) for a in n.args]
-            if F.args != ("*",) and len(args) != len(F.args):
+            if F.args != ("*",) and len(n.args) != len(F.args):
                 raise bad(f"{F.sig(name)}: {len(F.args)} bağımsız değişken ister",
                           f"{F.sig(name)} takes {len(F.args)} arguments")
             fn = F.fn
+            if F.spec is not None:                       # ilk bağımsız değişken ad: tür / yakıt
+                a0 = n.args[0]
+                if isinstance(a0, ast.Name):
+                    label = a0.id
+                elif isinstance(a0, ast.Constant) and isinstance(a0.value, str):
+                    label = a0.value
+                else:
+                    raise bad(f"{F.sig(name)}: ilk bağımsız değişken ad olmalı (ör. CO2)",
+                              f"{F.sig(name)}: the first argument must be a name (e.g. CO2)")
+                try:
+                    key = F.spec(label)
+                except CalcError as e:
+                    raise bad(e.pair[0], e.pair[1]) from None
+                fn = (lambda f, k: (lambda *a: f(k, *a)))(F.fn, key)
+                if len(n.args) == 1:
+                    c = float(fn())
+                    return lambda env: c
+                n_args = n.args[1:]
+            else:
+                n_args = n.args
+            args = [build(a) for a in n_args]
             if len(args) == 1:
                 a0 = args[0]
                 return lambda env: float(fn(a0(env)))
