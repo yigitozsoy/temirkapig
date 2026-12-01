@@ -15,7 +15,7 @@ from . import __version__
 # ------------------------------------------------------------------ kısayollar (tek sözlük)
 KEYS = {
     "palette": "Ctrl+K", "help": "F1", "fullscreen": "F11", "sec_mech": "Ctrl+1", "sec_elec": "Ctrl+2",
-    "sec_circuit": "Ctrl+3", "back": "Alt+Left", "forward": "Alt+Right", "search": "Ctrl+F", "sidebar": "Ctrl+B",
+    "sec_math": "Ctrl+3", "sec_solver": "Ctrl+4", "sec_circuit": "Ctrl+5", "back": "Alt+Left", "forward": "Alt+Right", "search": "Ctrl+F", "sidebar": "Ctrl+B",
     "new": "Ctrl+N", "open": "Ctrl+O", "save": "Ctrl+S", "save_as": "Ctrl+Shift+S", "report": "Ctrl+P",
     "project_report": "Ctrl+Shift+P", "verify": "F9", "focus_input": "Ctrl+E", "copy_results": "Ctrl+Shift+C",
     "pin": "Ctrl+L", "undo": "Ctrl+Z", "redo": "Ctrl+Y", "toggle_mode": "Ctrl+D", "fit": "Ctrl+0",
@@ -95,10 +95,12 @@ APP = [
           f"Open the palette ({K('palette')}), search an action (e.g. “theme”) and run it.", "The action runs; recent items show at the top."),
         S(f"{K('back')} ve {K('forward')} ile önceki / sonraki hesaba git.", "Ziyaret sırasıyla geri ve ileri gidilir.",
           f"Use {K('back')} / {K('forward')}.", "Navigation follows the visiting order."),
-        S(f"{K('sec_mech')}, {K('sec_elec')}, {K('sec_circuit')} ile bölümler arasında geç.",
-          "Makine, Elektrik Elektronik ve Devre bölümleri açılır; her bölümde kendi dersleri görünür.",
-          f"Switch sections with {K('sec_mech')}, {K('sec_elec')}, {K('sec_circuit')}.",
-          "Mechanical, Electrical & Electronics and Circuit sections open, each with its own courses."),
+        S(f"{K('sec_mech')}, {K('sec_elec')}, {K('sec_math')}, {K('sec_solver')}, {K('sec_circuit')} ile bölümler "
+          "arasında geç.", "Makine, Elektrik Elektronik, Matematik ve Bilgisayar, Denklem çözücü ve Devre açılır; "
+          "hesap bölümlerinde yalnız kendi dersleri görünür.",
+          f"Switch sections with {K('sec_mech')}, {K('sec_elec')}, {K('sec_math')}, {K('sec_solver')}, "
+          f"{K('sec_circuit')}.", "Mechanical, Electrical & Electronics, Math & Computing, Equation solver and Circuit "
+          "open; calculation sections show only their own courses."),
         S(f"{K('help')} ile kısayol listesini aç.", "Kısayollar gruplu listelenir; listede olan kısayollar çalışır.",
           f"Open the shortcut list with {K('help')}.", "Shortcuts are listed by group and work as listed."),
     ]),
@@ -377,7 +379,7 @@ def case_step(case, c):
     from .calc import MODULES
     mname = dict(MODULES).get(c.module, (c.module, c.module))
     v = c.defaults()
-    v.update({k: float(x) for k, x in case.inputs.items() if k in v})
+    v.update(c.coerce(case.inputs))
     out = []
     for trb in (True, False):
         ins = []
@@ -388,6 +390,8 @@ def case_step(case, c):
             if i.choices:
                 ins.append(f"{nm} ({i.name[0] if trb else i.name[1]}) = {i.choice_label(v[i.key], trb)}" if i.sym else
                            f"{nm} = {i.choice_label(v[i.key], trb)}")
+            elif i.kind != "num":
+                ins.append(f"{nm} = {i.full_text(v[i.key], trb)}")
             else:
                 ins.append(f"{nm} = {_num(v[i.key], trb, 6)} {i.unit}".rstrip())
         exp = []
@@ -423,14 +427,16 @@ def calc_procedures():
         if not steps:
             continue
         sec = calc.section_of(mid)
-        key = K("sec_elec") if sec == "elec" else K("sec_mech")
+        key = K(f"sec_{sec}")
+        sec_name = {"elec": "Elektrik Elektronik", "math": "Matematik ve Bilgisayar"}.get(sec, "Makine")
+        sec_en = {"elec": "Electrical & Electronics", "math": "Math & Computing"}.get(sec, "Mechanical")
         procs.append(Procedure(
             f"HD-{mid.upper()}", (f"Hesap doğrulama: {mname[0]}", f"Calculation check: {mname[1]}"),
             (f"{mname[0]} hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.",
              f"Check by hand that {mname[1].lower()} calculations reproduce independently sourced results."),
-            (f"Uygulama açık, {'Elektrik Elektronik' if sec == 'elec' else 'Makine'} bölümü ({key}). Girdiler “Hesapta aç” "
+            (f"Uygulama açık, {sec_name} bölümü ({key}). Girdiler “Hesapta aç” "
              f"ile ({K('verify')} doğrulama penceresi) ya da elle girilir.",
-             f"Application open, {'Electrical & Electronics' if sec == 'elec' else 'Mechanical'} section ({key}). Inputs "
+             f"Application open, {sec_en} section ({key}). Inputs "
              f"are entered by hand or with “Open in calculation” (verification window, {K('verify')})."),
             steps, kind="calc"))
     return procs

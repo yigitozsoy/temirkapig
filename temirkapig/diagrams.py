@@ -513,6 +513,13 @@ DIAGRAMS.update(HEAT_DIAGRAMS)
 DIAGRAMS.update(PROD_DIAGRAMS)
 DIAGRAMS.update(POWER_DIAGRAMS)
 DIAGRAMS.update(ELECTRONICS_DIAGRAMS)
+from .diagrams_hvac import HVAC_DIAGRAMS  # noqa: E402
+from .diagrams_aero import AERO_DIAGRAMS  # noqa: E402
+from .diagrams_fracture import FRACTURE_DIAGRAMS  # noqa: E402
+from .diagrams_civil import CIVIL_DIAGRAMS  # noqa: E402
+from .diagrams_math import MATH_DIAGRAMS  # noqa: E402
+for _d in (HVAC_DIAGRAMS, AERO_DIAGRAMS, FRACTURE_DIAGRAMS, CIVIL_DIAGRAMS, MATH_DIAGRAMS):
+    DIAGRAMS.update(_d)
 
 
 def keys(cid):

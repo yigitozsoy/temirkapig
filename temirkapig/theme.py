@@ -224,6 +224,10 @@ QPushButton#Primary:pressed {{ background: {c['text2']}; border: none; }}
 QPushButton#Flat {{ background: transparent; color: {c['text2']}; font-weight: 500; min-height: 26px; padding: 0 8px; }}
 QPushButton#Flat:hover {{ background: {c['hover']}; color: {c['text']}; }}
 QPushButton#Flat:pressed {{ background: {c['pressed']}; }}
+QPushButton#GridBtn {{ background: transparent; color: {c['text2']}; font-weight: 500; min-height: 24px; padding: 0 6px;
+    border-radius: 6px; }}
+QPushButton#GridBtn:hover {{ background: {c['hover']}; color: {c['text']}; }}
+QPushButton#GridBtn:pressed {{ background: {c['pressed']}; }}
 QSlider#Zoom::groove:horizontal {{ height: 3px; background: {c['divider']}; border-radius: 1px; }}
 QSlider#Zoom::sub-page:horizontal {{ background: {h}; border-radius: 1px; }}
 QSlider#Zoom::handle:horizontal {{ background: {h}; width: 12px; height: 12px; margin: -5px 0; border-radius: 6px; }}
@@ -245,6 +249,13 @@ QDoubleSpinBox:hover {{ border-color: {c['text3']}; }}
 QDoubleSpinBox:focus {{ border-color: {c['text2']}; }}
 QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ width: 0; border: none; }}
 QDoubleSpinBox::up-arrow, QDoubleSpinBox::down-arrow {{ width: 0; height: 0; image: none; }}
+QLineEdit#TextBox, QPlainTextEdit#Code {{ background: {c['input_bg']}; color: {c['text']}; border: 1px solid {c['input_border']};
+    border-radius: 6px; padding: 0 8px; min-height: 28px; selection-background-color: rgba(128,128,128,0.45);
+    selection-color: {c['text']}; }}
+QPlainTextEdit#Code {{ padding: 6px 4px; }}
+QLineEdit#TextBox:hover, QPlainTextEdit#Code:hover {{ border-color: {c['text3']}; }}
+QLineEdit#TextBox:focus, QPlainTextEdit#Code:focus {{ border-color: {c['text2']}; }}
+QLabel#Small[err="true"] {{ color: {status()['bad']}; }}
 """
 
 

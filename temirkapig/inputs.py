@@ -1,13 +1,17 @@
 """Girdi kutuları: sayı kutusu (ifade yazılabilir, tekerlek yalnız odaktayken, Shift ince / Ctrl kaba adım), seçmeli
-girdi ve etiketi sürükleyerek değer kaydırma (Blender gibi). Güvenli ifade ayrıştırıcı: parse_expr."""
+girdi ve etiketi sürükleyerek değer kaydırma (Blender gibi). Güvenli ifade ayrıştırıcı: parse_expr.
+
+Sayı dışı girdiler (In.kind): TextBox (ifade / metin), GridBox (veri tablosu ve matris; Excel'den yapıştırılır).
+Hepsi value() / setValue() / valueChanged(object) arayüzüyle NumBox'ın yerine geçer."""
 import ast
 import math
 import operator
 import re
 
 from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QValidator
-from PyQt6.QtWidgets import QComboBox, QDoubleSpinBox, QLabel, QToolTip
+from PyQt6.QtGui import QFont, QGuiApplication, QKeySequence, QValidator
+from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                             QPushButton, QTableWidget, QTableWidgetItem, QToolTip, QVBoxLayout, QWidget)
 
 from .calc.base import fmt
 
@@ -233,3 +237,249 @@ class ScrubLabel(QLabel):
             e.accept()
             return
         super().mouseReleaseEvent(e)
+
+
+# ------------------------------------------------------------------ sayı dışı girdiler
+def _mono():
+    f = QFont("Cascadia Mono")
+    f.setStyleHint(QFont.StyleHint.Monospace)
+    return f
+
+
+class TextBox(QLineEdit):
+    """İfade / metin girdisi (In.kind == "text"): yazmayı bırakınca (400 ms) ya da Enter'da valueChanged(str)."""
+    valueChanged = pyqtSignal(object)
+    advance = pyqtSignal(bool)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("TextBox")
+        self.setFont(_mono())
+        self._last = ""
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(400)
+        self._timer.timeout.connect(self._emit)
+        self.textEdited.connect(lambda _s: self._timer.start())
+        self.editingFinished.connect(self._emit)
+
+    def _emit(self):
+        self._timer.stop()
+        if self.text() != self._last:
+            self._last = self.text()
+            self.valueChanged.emit(self._last)
+
+    def value(self):
+        return self.text()
+
+    def setValue(self, x):
+        """NumBox gibi: değer değişirse valueChanged yayılır (geri al bunu kullanır)."""
+        x = str(x)
+        if x != self.text():
+            self.setText(x)
+            self.setCursorPosition(0)
+        if x != self._last:
+            self._last = x
+            self.valueChanged.emit(x)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self._emit()
+            self.advance.emit(bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+            return
+        super().keyPressEvent(e)
+
+
+def cell_num(s):
+    """Hücre metni → sayı: '1,5' ve '1.5' ikisi de olur; '1.234,5' (binlik nokta) ve ifade de. Olmazsa None."""
+    s = str(s).strip().replace(" ", "").replace(" ", "")
+    if not s:
+        return None
+    if "," in s and "." in s:
+        s = s.replace(".", "") if s.rfind(",") > s.rfind(".") else s.replace(",", "")
+    return parse_expr(s)
+
+
+def parse_grid(text):
+    """Pano metni (Excel: sekme; CSV: noktalı virgül; ya da boşluk) → satır listesi. Sayı olmayan ilk satır başlık
+    sayılıp atlanır; sonraki satırlarda sayı olmayan hücre varsa None."""
+    lines = [ln for ln in str(text).replace("\r", "").split("\n") if ln.strip()]
+    if not lines:
+        return None
+    sep = "\t" if "\t" in lines[0] else (";" if ";" in lines[0] else None)
+    grid = []
+    for ln in lines:
+        cells = [c for c in (ln.split(sep) if sep else ln.split())]
+        vals = [cell_num(c) for c in cells]
+        if any(v is None for v in vals):
+            if not grid:
+                continue
+            return None
+        grid.append(vals)
+    return grid or None
+
+
+class GridBox(QWidget):
+    """Veri tablosu (In.kind == "table") ya da matris ("matrix"). Hücreye sayı ya da ifade yazılır; Ctrl+V Excel /
+    metin yapıştırır (ondalık virgül olur), Ctrl+C kopyalar. Geçersiz hücre kırmızı kalır, değer değişmez.
+    valueChanged(list[list[float]])."""
+    valueChanged = pyqtSignal(object)
+    MAX_VIS = 8
+    ROW_H = 24
+
+    def __init__(self, inp, tr_):
+        super().__init__()
+        self.setObjectName("GridBox")
+        self.inp, self.tr_ = inp, tr_
+        self.fixed_cols = inp.kind == "table" and bool(inp.cols)
+        self._rows = [[0.0]]
+        self._busy = False
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(4)
+        self.table = QTableWidget()
+        self.table.setObjectName("Grid")
+        self.table.setFont(_mono())
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ContiguousSelection)
+        self.table.verticalHeader().setDefaultSectionSize(self.ROW_H)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.itemChanged.connect(self._edited)
+        self.table.installEventFilter(self)
+        self.setFocusProxy(self.table)
+        self.table.setMinimumWidth(120)                 # dar panelde yatay kaydırma çubuğu çıksın, panel taşmasın
+        lay.addWidget(self.table)
+        bar = QHBoxLayout()
+        bar.setSpacing(4)
+        self.info = QLabel("")
+        self.info.setObjectName("Small")
+        bar.addWidget(self.info, 1)
+        T = (lambda a, b: a) if tr_ else (lambda a, b: b)
+
+        def btn(text, tip, fn):
+            b = QPushButton(text)
+            b.setObjectName("GridBtn")
+            b.setToolTip(tip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(fn)
+            bar.addWidget(b)
+        btn(T("+ satır", "+ row"), T("Sona satır ekle", "Append a row"), lambda: self._resize(1, 0))
+        btn(T("− satır", "− row"), T("Son satırı sil", "Remove the last row"), lambda: self._resize(-1, 0))
+        if not self.fixed_cols:
+            btn(T("+ sütun", "+ col"), T("Sütun ekle", "Add a column"), lambda: self._resize(0, 1))
+            btn(T("− sütun", "− col"), T("Son sütunu sil", "Remove the last column"), lambda: self._resize(0, -1))
+        lay.addLayout(bar)
+
+    # -- değer
+    def value(self):
+        return [list(r) for r in self._rows]
+
+    def setValue(self, rows):
+        try:
+            rows = [[float(c) for c in r] for r in rows]
+        except (TypeError, ValueError):
+            return
+        if not rows or not rows[0]:
+            return
+        if rows != self._rows or self.table.rowCount() != len(rows):
+            changed = rows != self._rows
+            self._rows = rows
+            self._fill()
+            if changed:
+                self.valueChanged.emit(self.value())
+
+    def _txt(self, x):
+        s = f"{x:.10g}"                    # hücrede düzenlenebilir yazım (1,5e-05); fmt'nin m·10ⁿ'i geri okunmaz
+        return s.replace(".", ",") if self.tr_ else s
+
+    def _fill(self):
+        self._busy = True
+        n, m = len(self._rows), len(self._rows[0])
+        self.table.setRowCount(n)
+        self.table.setColumnCount(m)
+        cols = self.inp.cols
+        heads = list(cols) if cols and len(cols) == m else [str(j + 1) for j in range(m)]
+        self.table.setHorizontalHeaderLabels(heads)
+        for i, r in enumerate(self._rows):
+            for j, x in enumerate(r):
+                it = QTableWidgetItem(self._txt(x))
+                it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.table.setItem(i, j, it)
+        hh = self.table.horizontalHeader().sizeHint().height()
+        self.table.setFixedHeight(hh + self.ROW_H * min(n, self.MAX_VIS) + 4)
+        if self.inp.kind == "matrix":
+            self.info.setText(f"{n} × {m}")
+        else:
+            self.info.setText(f"{n} satır" if self.tr_ else f"{n} rows")
+        self._busy = False
+
+    def _edited(self, it):
+        if self._busy:
+            return
+        x = cell_num(it.text())
+        self._busy = True
+        it.setForeground(Qt.GlobalColor.red if x is None else self.table.palette().text())
+        self._busy = False
+        if x is None:
+            return
+        r, c = it.row(), it.column()
+        if r < len(self._rows) and c < len(self._rows[r]) and self._rows[r][c] != x:
+            self._rows[r][c] = x
+            self.valueChanged.emit(self.value())
+
+    def _resize(self, dr, dc):
+        n, m = len(self._rows), len(self._rows[0])
+        n2, m2 = max(1, min(500, n + dr)), max(1, min(50, m + dc))
+        if (n2, m2) == (n, m):
+            return
+        rows = [r[:m2] + [0.0] * (m2 - len(r[:m2])) for r in self._rows[:n2]]
+        while len(rows) < n2:
+            rows.append(list(rows[-1]) if self.inp.kind == "table" else [0.0] * m2)
+        self._rows = rows
+        self._fill()
+        self.table.scrollToBottom()
+        self.valueChanged.emit(self.value())
+
+    # -- pano
+    def eventFilter(self, obj, e):
+        if obj is self.table and e.type() == e.Type.KeyPress:
+            if e.matches(QKeySequence.StandardKey.Paste):
+                self.paste(QGuiApplication.clipboard().text())
+                return True
+            if e.matches(QKeySequence.StandardKey.Copy):
+                self.copy()
+                return True
+        return super().eventFilter(obj, e)
+
+    def paste(self, text):
+        """Pano metnini seçili hücreden başlayarak yerleştirir; sığmazsa tablo büyür (sütunlar sabitse kesilir).
+        Tek hücre seçiliyken ve yapıştırılan tablonun boyutu farklıysa tablo onunla değişir (sol üstten)."""
+        grid = parse_grid(text)
+        if not grid:
+            return False
+        r0 = max(self.table.currentRow(), 0)
+        c0 = max(self.table.currentColumn(), 0)
+        m = len(self._rows[0])
+        width = max(len(g) for g in grid)
+        need_m = m if self.fixed_cols else max(m, c0 + width)
+        rows = [r + [0.0] * (need_m - len(r)) for r in self._rows]
+        while len(rows) < r0 + len(grid):
+            rows.append([0.0] * need_m)
+        for i, g in enumerate(grid):
+            for j, x in enumerate(g):
+                if c0 + j < need_m:
+                    rows[r0 + i][c0 + j] = x
+        self._rows = rows[:500]
+        self._fill()
+        self.valueChanged.emit(self.value())
+        return True
+
+    def copy(self):
+        rng = self.table.selectedRanges()
+        if rng and (rng[0].rowCount() > 1 or rng[0].columnCount() > 1):
+            a = rng[0]
+            r0, r1, c0, c1 = a.topRow(), a.bottomRow(), a.leftColumn(), a.rightColumn()
+        else:
+            r0, r1, c0, c1 = 0, len(self._rows) - 1, 0, len(self._rows[0]) - 1
+        txt = "\n".join("\t".join(self._txt(self._rows[i][j]) for j in range(c0, c1 + 1))
+                        for i in range(r0, r1 + 1))
+        QGuiApplication.clipboard().setText(txt)

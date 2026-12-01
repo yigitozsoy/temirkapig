@@ -2,10 +2,14 @@
 
 Metinler (Türkçe, English) ikilisi. Hesap işlevi girdileri tanımdaki birimlerle alır, çıktıları tanımdaki
 birimlerle döndürür (birim dönüşümü işlevin içinde, açıkça)."""
+import copy
 import html
 import math
 import re
 from dataclasses import dataclass, field
+
+KINDS = ("num", "text", "table", "matrix")
+MAX_ROWS = 500                   # tablo / matris en çok satır (ve sütun) sayısı
 
 
 class CalcError(ValueError):
@@ -29,6 +33,50 @@ class In:
     step: float = 1.0
     choices: tuple = ()          # ((değer, etiket), ...) verilirse açılır liste; etiket metin ya da (TR, EN)
     show: object = None          # show(v) -> bool: girdi yalnız bu koşulda görünür (ör. kesit tipine göre ölçüler)
+    kind: str = "num"            # "num" sayı · "text" ifade / metin (str) · "table" veri tablosu · "matrix" matris
+    cols: tuple = ()             # tablo sütun başlıkları (sembol), ör. ("x", "y"); boşsa sütun sayısı serbest
+
+    def coerce(self, x):
+        """Kayıttan / dosyadan / arayüzden gelen değeri girdinin türüne çevirir; olmuyorsa ValueError / TypeError.
+        Tablo ve matris: satır listesi [[...], ...], dikdörtgen, sonlu sayılar."""
+        if self.kind == "num":
+            return float(x)
+        if self.kind == "text":
+            if not isinstance(x, str):
+                raise TypeError("metin bekleniyor")
+            return x[:4000]
+        if not isinstance(x, (list, tuple)) or not x or len(x) > MAX_ROWS:
+            raise ValueError("tablo bekleniyor")
+        rows = [[float(c) for c in row] for row in x]
+        n = len(rows[0])
+        if not 0 < n <= MAX_ROWS or any(len(row) != n for row in rows) or any(
+                not math.isfinite(c) for row in rows for c in row):
+            raise ValueError("tablo dikdörtgen ve sonlu olmalı")
+        if self.kind == "table" and self.cols and n != len(self.cols):
+            raise ValueError("sütun sayısı tutmuyor")
+        return rows
+
+    def text(self, x, tr=True, digits=6):
+        """Girdi değerinin kısa yazımı (rapor tablosu, kopyalama, doğrulama penceresi)."""
+        if self.kind == "text":
+            return str(x)
+        if self.kind in ("table", "matrix"):
+            try:
+                n, m = len(x), len(x[0])
+            except (TypeError, IndexError):
+                return "—"
+            if self.kind == "matrix":
+                return f"{n}×{m} matris" if tr else f"{n}×{m} matrix"
+            return f"{n} satır" if tr else f"{n} rows"
+        if self.choices:
+            return self.choice_label(x, tr)
+        return f"{fmt(x, tr, digits)} {self.unit}".strip()
+
+    def full_text(self, x, tr=True, digits=6):
+        """Değerin tamamı: tablo / matris [1 2; 3 4] biçiminde (doğrulama adımı, rapor), diğerleri text() gibi."""
+        if self.kind in ("table", "matrix") and isinstance(x, (list, tuple)):
+            return "[" + "; ".join(" ".join(fmt(float(c), tr, digits) for c in row) for row in x) + "]"
+        return self.text(x, tr, digits)
 
     def visible(self, v):
         try:
@@ -69,6 +117,9 @@ class Calc:
 
     def show(self, key, x, tr=True):
         """Değer + birim; seçmeli girdide etiket (M16, 8.8)."""
+        if isinstance(x, list):                      # tablo / matris girdisi
+            i = self.inp(key)
+            return i.text(x, tr) if i is not None else "—"
         if isinstance(x, (tuple, str)):              # metin sonuç ("yalnız fark kuvvetlendiricide"): birim eklenmez
             return fmt(x, tr)
         for i in self.inputs:
@@ -77,12 +128,27 @@ class Calc:
         unit = next((d.unit for d in self.inputs + self.outputs if d.key == key), "")
         return f"{fmt(x, tr)} {unit}".strip()
 
+    def inp(self, key):
+        return next((i for i in self.inputs if i.key == key), None)
+
     def defaults(self):
-        return {i.key: i.default for i in self.inputs}
+        return {i.key: (i.default if i.kind == "num" else copy.deepcopy(i.default)) for i in self.inputs}
+
+    def coerce(self, values, keep_bad=False):
+        """Bilinen girdileri türüne çevirir; çevrilemeyen atılır (keep_bad=False) ya da ValueError (True)."""
+        out = {}
+        for i in self.inputs:
+            if i.key in (values or {}):
+                try:
+                    out[i.key] = i.coerce(values[i.key])
+                except (TypeError, ValueError):
+                    if keep_bad:
+                        raise
+        return out
 
     def run(self, values):
         v = self.defaults()
-        v.update({k: float(x) for k, x in values.items() if k in v})
+        v.update(self.coerce(values, keep_bad=True))
         return self.fn(v)
 
 

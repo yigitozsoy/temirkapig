@@ -31,6 +31,8 @@ S = {
     "si": ("SI birimleri", "SI units"),
     "sec_mech": ("Makine", "Mechanical"),
     "sec_elec": ("Elektrik Elektronik", "Electrical & Electronics"),
+    "sec_math": ("Matematik ve Bilgisayar", "Math & Computing"),
+    "sec_solver": ("Denklem çözücü", "Equation solver"),
     "mode_3d": ("3B", "3D"),
     "mode_2d": ("Çizim", "Drawing"),
     "section": ("Kesit", "Section"),

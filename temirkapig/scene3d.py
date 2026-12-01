@@ -566,6 +566,12 @@ SCENES.update(HEAT_SCENES)
 SCENES.update(PROD_SCENES)
 from .scene3d_manuf import MANUF_SCENES  # noqa: E402
 SCENES.update(MANUF_SCENES)
+from .scene3d_hvac import HVAC_SCENES  # noqa: E402
+from .scene3d_aero import AERO_SCENES  # noqa: E402
+from .scene3d_fracture import FRACTURE_SCENES  # noqa: E402
+from .scene3d_civil import CIVIL_SCENES  # noqa: E402
+for _s in (HVAC_SCENES, AERO_SCENES, FRACTURE_SCENES, CIVIL_SCENES):
+    SCENES.update(_s)
 
 
 def has(cid):

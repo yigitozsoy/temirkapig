@@ -181,6 +181,16 @@ def _print_theme():
                 prefs.data[k] = v
 
 
+def _differs(i, a, b):
+    """Sabitlenen girdi şimdikinden farklı mı (sayıda 1e-12 toleransla)."""
+    if i.kind == "num":
+        try:
+            return abs(float(a or 0) - float(b or 0)) > 1e-12
+        except (TypeError, ValueError):
+            return True
+    return a != b
+
+
 # ------------------------------------------------------------------ hesap sayfası verisi
 class Sheet:
     """Bir hesabın rapordaki verisi: girdiler, sonuç, hata, denetimler, sabitlenen karşılaştırma, 3B resim."""
@@ -188,12 +198,7 @@ class Sheet:
     def __init__(self, c, values, pin=None):
         self.c = c
         self.v = c.defaults()
-        for k, x in (values or {}).items():
-            if k in self.v:
-                try:
-                    self.v[k] = float(x)
-                except (TypeError, ValueError):
-                    pass
+        self.v.update(c.coerce(values))
         self.r, self.err = {}, None
         try:
             self.r = c.run(self.v) or {}
@@ -207,7 +212,7 @@ class Sheet:
             try:
                 self.ref = c.run(pin)
                 self.pin = c.defaults()
-                self.pin.update({k: float(x) for k, x in pin.items() if k in self.pin})
+                self.pin.update(c.coerce(pin))
             except Exception:       # noqa: BLE001
                 self.pin, self.ref = None, None
         self.img3d = None
@@ -687,13 +692,13 @@ td.sig {{ height: {q(46)}px; }}
     def _inputs_table(self, sh):
         c, trb = sh.c, self.is_tr
         pin = sh.pin
-        diff = pin is not None and any(abs(pin.get(i.key, 0) - sh.v.get(i.key, 0)) > 1e-12 for i in c.inputs)
+        diff = pin is not None and any(_differs(i, pin.get(i.key), sh.v.get(i.key)) for i in c.inputs)
         cols = 5 if diff else 4
         head = (f"<tr><td class='h' width='11%'>{_esc(self.t('sym'))}</td><td class='h'>{_esc(self.t('qty'))}</td>"
                 + (f"<td class='h' align='right' width='15%'>{_esc(self.t('pinned'))}</td>" if diff else "")
                 + f"<td class='h' align='right' width='24%'>{_esc(self.t('value'))}</td>"
                   f"<td class='h' width='11%'>{_esc(self.t('unit'))}</td></tr>")
-        rows = [head]
+        rows, grids = [head], []
         for gname, items in groups.sections(c, "in"):
             vis = [i for i in items if i.visible(sh.v)]
             if not vis:
@@ -702,14 +707,40 @@ td.sig {{ height: {q(46)}px; }}
                 rows.append(f"<tr><td class='g' colspan='{cols}'>{_esc(self.tr(gname))}</td></tr>")
             for i in vis:
                 x = sh.v[i.key]
-                val = i.choice_label(x, trb) or fmt(x, trb, 6)
+                val = i.text(x, trb) if i.kind != "num" else (i.choice_label(x, trb) or fmt(x, trb, 6))
+                if i.kind in ("table", "matrix"):
+                    grids.append(i)
                 pc = ""
                 if diff:
                     px = pin.get(i.key, x)
-                    pc = f"<td class='r'>{_esc(i.choice_label(px, trb) or fmt(px, trb, 6)) if abs(px - x) > 1e-12 else ''}</td>"
+                    ptxt = i.text(px, trb) if i.kind != "num" else (i.choice_label(px, trb) or fmt(px, trb, 6))
+                    pc = f"<td class='r'>{_esc(ptxt) if _differs(i, px, x) else ''}</td>"
+                unit = "" if i.choices or i.kind in ("table", "matrix") else _esc(i.unit)
                 rows.append(f"<tr><td class='s'>{_sym(i.sym)}</td><td>{_esc(self.tr(i.name))}</td>{pc}"
-                            f"<td class='v'>{_esc(val)}</td><td class='u'>{'' if i.choices else _esc(i.unit)}</td></tr>")
-        return "<table class='t' width='100%'>" + "".join(rows) + "</table>"
+                            f"<td class='v'>{_esc(val)}</td><td class='u'>{unit}</td></tr>")
+        out = "<table class='t' width='100%'>" + "".join(rows) + "</table>"
+        for i in grids:
+            out += self._grid_table(i, sh.v[i.key])
+        return out
+
+    GRID_MAX = 60                       # raporda en çok bu kadar veri satırı; fazlası "… n satır daha"
+
+    def _grid_table(self, i, x):
+        """Tablo / matris girdisinin verisi: küçük, sayı sütunları sağa yaslı."""
+        trb = self.is_tr
+        n, m = len(x), len(x[0])
+        heads = list(i.cols) if i.cols and len(i.cols) == m else [str(j + 1) for j in range(m)]
+        w = max(8, min(16, 90 // (m + 1)))
+        rows = [f"<tr><td class='h' width='6%'>#</td>"
+                + "".join(f"<td class='h' align='right' width='{w}%'>{_sym(h)}</td>" for h in heads) + "<td></td></tr>"]
+        for r, row in enumerate(x[:self.GRID_MAX]):
+            rows.append(f"<tr><td class='u'>{r + 1}</td>"
+                        + "".join(f"<td class='v'>{_esc(fmt(v, trb, 6))}</td>" for v in row) + "<td></td></tr>")
+        if n > self.GRID_MAX:
+            more = n - self.GRID_MAX
+            rows.append(f"<tr><td class='u' colspan='{m + 2}'>… {more} {'satır daha' if trb else 'more rows'}</td></tr>")
+        cap = f"<p class='small'>{_sym(i.sym)} — {_esc(self.tr(i.name))}</p>" if i.sym else             f"<p class='small'>{_esc(self.tr(i.name))}</p>"
+        return cap + "<table class='t'>" + "".join(rows) + "</table>"
 
     def _results_table(self, sh):
         c, r, ref, trb = sh.c, sh.r, sh.ref, self.is_tr
@@ -1129,7 +1160,12 @@ def write_csv(path, win, cids=None, lang=None):
                     if not i.visible(sh.v):
                         continue
                     x = sh.v[i.key]
-                    val = i.choice_label(x, trb) if i.choices else _num(x, trb)
+                    if i.kind in ("table", "matrix"):
+                        w.writerow([rep.tr(gname) if gname else "", i.sym, rep.tr(i.name), i.text(x, trb), ""])
+                        for row in x:
+                            w.writerow(["", "", ""] + [_num(v, trb) for v in row])
+                        continue
+                    val = x if i.kind == "text" else (i.choice_label(x, trb) if i.choices else _num(x, trb))
                     w.writerow([rep.tr(gname) if gname else "", i.sym, rep.tr(i.name), val, "" if i.choices else i.unit])
             head = [t("results"), t("sym"), t("qty"), t("value"), t("unit")]
             if sh.ref:

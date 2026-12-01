@@ -1,6 +1,7 @@
 """Ana pencere: üstte araç çubuğu, solda ders / hesap ağacı, ortada numaralı teknik çizim, sağda inceleme paneli
 (girdiler, sonuçlar, formüller), altta durum çubuğu. Çizimde, ağaçta ya da sonuç satırında seçilen parça üçünde birden
 vurgulanır."""
+import copy
 import html
 import math
 import os
@@ -18,13 +19,17 @@ from .calc import checks, groups
 from .calc.base import CalcError, fmt, formula_html
 from .config import asset, prefs
 from .i18n import is_tr, t, tr
-from .inputs import ChoiceBox, NumBox, ScrubLabel
+from .inputs import ChoiceBox, GridBox, NumBox, ScrubLabel, TextBox
 from .palette_cmd import fold
 
 ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"'
 PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "drives": "KZ", "mech": "ME", "dynamics": "MD", "strength": "MK", "heat": "IT", "charts": "DG", "mat": "MZ", "elem": "EL",
-          "fluidpower": "HP", "welds": "KB", "manuf": "IM", "power": "ET", "emach": "EM", "electronics": "ED"}
-SECTIONS = ("mech", "elec", "circuit")
+          "fluidpower": "HP", "welds": "KB", "manuf": "IM", "power": "ET", "emach": "EM", "electronics": "ED",
+          "cvol": "KH", "flight": "UC", "ballistics": "BL", "fracture": "KM", "civil": "BA", "hvac": "IK",
+          "stats": "OV", "numeric": "SA", "linalg": "LC"}
+SECTIONS = ("mech", "elec", "math", "solver", "circuit")
+PAGE = {"circuit": 1, "solver": 2}                # hesap dışı bölümlerin sayfası (0: hesap sayfası)
+CALC_SECS = ("mech", "elec", "math")              # hesap bölümleri (devre sayfası dışındakiler)
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 
@@ -419,7 +424,7 @@ class GroupHead(QPushButton):
 
 class Inspector(QFrame):
     picked = pyqtSignal(object)
-    changed = pyqtSignal(str, float)
+    changed = pyqtSignal(str, object)          # sayı; metin / tablo girdisinde str / list
     reset_req = pyqtSignal()
     copy_req = pyqtSignal()
     pin_req = pyqtSignal()
@@ -506,8 +511,34 @@ class Inspector(QFrame):
             g.setHorizontalSpacing(10)
             g.setVerticalSpacing(6)
             g.setColumnStretch(0, 1)
-            for r, i in enumerate(items):
+            r = 0
+            for i in items:
                 text = html.escape(tr(i.name), quote=False)
+                if i.kind != "num":
+                    if i.kind == "text":
+                        sp = TextBox()
+                        sp.advance.connect(lambda back, k=i.key: self.focus_next(k, back))
+                        sp.installEventFilter(self)
+                        sp.setProperty("key", i.key)
+                    else:
+                        sp = GridBox(i, is_tr())
+                        sp.table.installEventFilter(self)
+                        sp.table.setProperty("key", i.key)
+                    sp.setValue(values.get(i.key, i.default))
+                    sp.valueChanged.connect(lambda val, k=i.key: self.changed.emit(k, val))
+                    nm = QLabel(text)
+                    tip = i.sym.replace("_", "") if i.sym else ""
+                    if i.unit:
+                        tip = f"{tip}  ·  {i.unit}" if tip else i.unit
+                    nm.setToolTip(tip)
+                    nm.setObjectName("InName")
+                    nm.setWordWrap(True)
+                    nm.setProperty("sel", False)
+                    g.addWidget(nm, r, 0, 1, 2)          # geniş girdi: ad üstte, kutu iki sütunu kaplar
+                    g.addWidget(sp, r + 1, 0, 1, 2)
+                    r += 2
+                    self.spins[i.key], self.in_labels[i.key] = sp, nm
+                    continue
                 if i.choices:
                     sp = ChoiceBox(i, is_tr())
                     sp.setValue(values.get(i.key, i.default))
@@ -544,6 +575,7 @@ class Inspector(QFrame):
                 sp.setFixedWidth(150)
                 g.addWidget(nm, r, 0)
                 g.addWidget(sp, r, 1)
+                r += 1
                 self.spins[i.key], self.in_labels[i.key] = sp, nm
             self._group(lay, c, "in", gname, g, [i.key for i in items])
         self.update_visible(values)
@@ -771,9 +803,12 @@ class MainWindow(QMainWindow):
             prefs.set("section_v", 2)
         from .electro.page import ElectroPage
         self.electro = ElectroPage()      # tema değişince build() yeniden kurar; web görünümü korunur
+        from .solver_page import SolverPage
+        self.solver = SolverPage()        # aynı şekilde korunur (yazılan denklemler kaybolmasın)
+        self.solver.changed.connect(self._mark_dirty)
         self.build()
         sec = self.sec
-        self.show_calc(self._last_of("mech" if sec == "circuit" else sec), switch=False)
+        self.show_calc(self._last_of(sec if sec in CALC_SECS else "mech"), switch=False)
         self._install_shortcuts()
         self._title()
         geo = prefs.get("window_geometry")
@@ -813,6 +848,7 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pages.addWidget(self.split)
         self.pages.addWidget(self.electro)
+        self.pages.addWidget(self.solver)
         outer.addWidget(self.pages, 1)
         outer.addWidget(_divider())
         outer.addWidget(self._statusbar())
@@ -846,7 +882,7 @@ class MainWindow(QMainWindow):
         lay.addSpacing(4)
         self.sec_grp = QButtonGroup(bar)
         self.sec_btns = {}
-        for sec, glyph in (("mech", ""), ("elec", ""), ("circuit", "")):
+        for sec, glyph in (("mech", ""), ("elec", ""), ("math", ""), ("solver", ""), ("circuit", "")):
             sb = self._tool(glyph, t(f"sec_{sec}"), checkable=True)
             self.sec_grp.addButton(sb)
             sb.clicked.connect(lambda _c=False, s_=sec: self.set_section(s_))
@@ -1046,7 +1082,7 @@ class MainWindow(QMainWindow):
         """Sık kullanılanlar grubu: geçerli bölümdeki favoriler; yoksa grup gizli."""
         it = self.fav_item
         it.takeChildren()
-        sec = self.sec if self.sec in ("mech", "elec") else "mech"
+        sec = self.sec if self.sec in CALC_SECS else "mech"
         favs = [cid for cid in (prefs.get("favorites") or [])
                 if cid in calc.BY_ID and calc.section_of(calc.BY_ID[cid].module) == sec]
         for cid in favs:
@@ -1238,11 +1274,7 @@ class MainWindow(QMainWindow):
         prefs.set("sec_last", last)
         saved = (prefs.get("inputs") or {}).get(cid) or {}
         self.values = c.defaults()
-        for k in self.values:
-            try:
-                self.values[k] = float(saved.get(k, self.values[k]))
-            except (TypeError, ValueError):
-                pass
+        self.values.update(c.coerce(saved))          # bozuk / eski kayıt girdisi atlanır, varsayılan kalır
         self.inspector.build(c, self.values)
         self.canvas.pan = QPointF()
         self.canvas.set_zoom(1.0)
@@ -1324,7 +1356,7 @@ class MainWindow(QMainWindow):
         self.values[key] = val
         self.inspector.update_visible(self.values)
         allv = dict(prefs.get("inputs") or {})
-        allv[self.cur.id] = dict(self.values)
+        allv[self.cur.id] = copy.deepcopy(self.values)
         prefs.set("inputs", allv)
         self.recompute(scene_now=False)
 
@@ -1367,7 +1399,7 @@ class MainWindow(QMainWindow):
         c = self.cur
         lines = [f"{tr(c.name)} ({code(c)})"]
         for i in c.inputs:
-            val = i.choice_label(self.values[i.key], is_tr()) or f"{fmt(self.values[i.key], is_tr(), 6)} {i.unit}"
+            val = i.text(self.values[i.key], is_tr())
             lines.append(f"{tr(i.name)}  {i.sym + ' = ' if i.sym else ''}{val}".rstrip())
         lines.append("")
         for o in c.outputs:
@@ -1426,7 +1458,7 @@ class MainWindow(QMainWindow):
     def filter_tree(self, text):
         """Ağaç süzgeci: Türkçe harf duyarsız (ı/i, ş/s, ğ/g, ç/c, ö/o, ü/u); hesap adı, kodu, parça adları."""
         toks = fold(text).split()
-        sec = self.sec if self.sec in ("mech", "elec") else "mech"
+        sec = self.sec if self.sec in CALC_SECS else "mech"
 
         def hit(*texts):
             hay = fold(" ".join(texts))
@@ -1461,14 +1493,14 @@ class MainWindow(QMainWindow):
         (web devre simülatörü). Hesap bölümüne geçince o bölümde son açılan hesap gelir."""
         sec = sec if sec in SECTIONS else "mech"
         self._apply_section(sec, save)
-        if sec != "circuit" and (self.cur is None or calc.section_of(self.cur.module) != sec):
+        if sec in CALC_SECS and (self.cur is None or calc.section_of(self.cur.module) != sec):
             self.show_calc(self._last_of(sec))
 
     def _apply_section(self, sec, save=True):
         """Görünürlük: sayfa, araç çubuğunun hesap kısmı, ağaçtaki modüller, kısayollar."""
         self.sec = sec
-        work = sec != "circuit"
-        self.pages.setCurrentIndex(0 if work else 1)
+        work = sec in CALC_SECS
+        self.pages.setCurrentIndex(PAGE.get(sec, 0))
         self.sec_btns[sec].setChecked(True)
         for i in range(self._tb_from, self._tb_lay.count()):
             w = self._tb_lay.itemAt(i).widget()
@@ -1511,7 +1543,7 @@ class MainWindow(QMainWindow):
             for path in recent[:8]:
                 sub.addAction(os.path.basename(path).replace("&", "&&"), lambda p=path: self.open_file(p)).setToolTip(path)
         m.addSeparator()
-        work = self.sec != "circuit"
+        work = self.sec in CALC_SECS
         add(t("report"), self.export_pdf, "report").setEnabled(work)
         if self.available("project_report"):
             add(t("m_project_report"), self.export_project_report, "project_report").setEnabled(work)
@@ -1587,6 +1619,8 @@ class MainWindow(QMainWindow):
         self.set_section("mech")
         self.cur = None
         self.show_calc(d["calc"] or "spur_pair")
+        if d.get("solver"):
+            self.solver.set_state(d["solver"])
         self._title()
         return True
 
@@ -1604,7 +1638,7 @@ class MainWindow(QMainWindow):
         return self._write(path)
 
     def _write(self, path):
-        data = project.dump(self.cur.id, prefs.get("inputs") or {}, self.pins, self.note)
+        data = project.dump(self.cur.id, prefs.get("inputs") or {}, self.pins, self.note, self.solver.state())
         try:
             path = project.save(path, data)
         except OSError as e:
@@ -1643,7 +1677,7 @@ class MainWindow(QMainWindow):
         if cid in self.pins:
             del self.pins[cid]
         else:
-            self.pins[cid] = dict(self.values)
+            self.pins[cid] = copy.deepcopy(self.values)
         self._mark_dirty()
         self._apply_pin()
 
@@ -1662,7 +1696,7 @@ class MainWindow(QMainWindow):
         self.inspector.set_ref(ref)
 
     def export_pdf(self):
-        if self.sec == "circuit":
+        if self.sec not in CALC_SECS:
             return
         from . import report
         report.export(self)
@@ -1686,13 +1720,13 @@ class MainWindow(QMainWindow):
         return True
 
     def export_project_report(self):
-        if self.sec == "circuit" or not self.available("project_report"):
+        if self.sec not in CALC_SECS or not self.available("project_report"):
             return
         from . import report
         report.export(self, project=True)
 
     def export_csv(self):
-        if self.sec == "circuit" or not self.available("csv"):
+        if self.sec not in CALC_SECS or not self.available("csv"):
             return
         from . import report
         if callable(getattr(report, "export_csv", None)):
@@ -1721,6 +1755,7 @@ class MainWindow(QMainWindow):
         return {
             "palette": self.open_palette, "help": self.show_shortcuts, "fullscreen": self.toggle_fullscreen,
             "sec_mech": lambda: self.set_section("mech"), "sec_elec": lambda: self.set_section("elec"),
+            "sec_math": lambda: self.set_section("math"), "sec_solver": lambda: self.set_section("solver"),
             "sec_circuit": lambda: self.set_section("circuit"),
             "back": lambda: self.go(-1), "forward": lambda: self.go(1), "search": self.focus_search,
             "sidebar": self.toggle_sidebar, "new": self.new_file, "open": lambda: self.open_file(),
@@ -1748,7 +1783,7 @@ class MainWindow(QMainWindow):
         self._apply_section(self.sec, save=False)
 
     def _calc_page(self):
-        return self.sec != "circuit" and self.cur is not None
+        return self.sec in CALC_SECS and self.cur is not None
 
     def focus_search(self):
         if not self._calc_page():
@@ -1833,7 +1868,7 @@ class MainWindow(QMainWindow):
         for sid, keys, _grp, scope, name, pal in shortcuts.SHORTCUTS:
             if not pal or sid not in h or not self._sc_available(sid):
                 continue
-            if scope == "calc" and self.sec == "circuit":
+            if scope == "calc" and self.sec not in CALC_SECS:
                 continue
             out.append(Entry(f"act:{sid}", "action", tr(name), hint=shortcuts.native(keys[0]) if keys else "",
                              run=h[sid], glyph="\ue76c"))
@@ -1935,7 +1970,7 @@ class MainWindow(QMainWindow):
         """Hesabı verilen girdilerle açar (verilmeyenler varsayılan): doğrulama örnekleri, komutlar."""
         c = calc.BY_ID[cid]
         v = c.defaults()
-        v.update({k: float(x) for k, x in (values or {}).items() if k in v})
+        v.update(c.coerce(values))
         inp = dict(prefs.get("inputs") or {})
         inp[cid] = v
         prefs.set("inputs", inp)
@@ -1973,6 +2008,7 @@ class MainWindow(QMainWindow):
         if sel:
             self.select(sel)
         self.electro.restyle()
+        self.solver.restyle()
 
     def _dark_titlebar(self):
         try:

@@ -205,11 +205,12 @@ def input_rows(case, c, trb=None):
     if c is None:
         return [(k, k, value_text(v, trb), "") for k, v in case.inputs.items()]
     v = c.defaults()
-    v.update({k: float(x) for k, x in case.inputs.items() if k in v})
+    v.update(c.coerce(case.inputs))
     rows = []
     for i in c.inputs:
         if i.key in case.inputs and i.visible(v):
-            val = i.choice_label(v[i.key], trb) if i.choices else value_text(v[i.key], trb)
+            val = (i.choice_label(v[i.key], trb) if i.choices else
+                   i.full_text(v[i.key], trb) if i.kind != "num" else value_text(v[i.key], trb))
             rows.append((i.sym, i.name[0] if trb else i.name[1], val, "" if i.choices else i.unit))
     return rows
 

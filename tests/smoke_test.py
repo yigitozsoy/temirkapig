@@ -440,7 +440,8 @@ def strength(check):
     path = project.save(os.path.join(d, "deneme"), data)
     assert path.endswith(project.EXT)
     back = project.load(path)
-    assert back == {"calc": "beam", "inputs": {"beam": {"L": 4.0}}, "pins": {"beam": {"L": 3.0}}, "note": "not"}, back
+    assert back == {"calc": "beam", "inputs": {"beam": {"L": 4.0}}, "pins": {"beam": {"L": 3.0}}, "note": "not",
+                    "solver": None}, back
     bad = os.path.join(d, "yabanci.tmrkpg")
     open(bad, "w", encoding="utf-8").write("{}")
     try:

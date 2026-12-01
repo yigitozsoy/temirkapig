@@ -43,7 +43,7 @@ def run(check):
     ids = [s[0] for s in shortcuts.SHORTCUTS]
     assert len(ids) == len(set(ids))
     need = {"palette": "Ctrl+K", "help": "F1", "back": "Alt+Left", "forward": "Alt+Right", "sec_mech": "Ctrl+1",
-            "sec_elec": "Ctrl+2", "sec_circuit": "Ctrl+3", "copy_results": "Ctrl+Shift+C", "pin": "Ctrl+L",
+            "sec_elec": "Ctrl+2", "sec_math": "Ctrl+3", "sec_solver": "Ctrl+4", "sec_circuit": "Ctrl+5", "copy_results": "Ctrl+Shift+C", "pin": "Ctrl+L",
             "sidebar": "Ctrl+B", "fullscreen": "F11", "focus_input": "Ctrl+E", "toggle_mode": "Ctrl+D", "fit": "Ctrl+0",
             "zoom_in": "Ctrl+=", "zoom_out": "Ctrl+-", "verify": "F9", "project_report": "Ctrl+Shift+P",
             "report": "Ctrl+P"}

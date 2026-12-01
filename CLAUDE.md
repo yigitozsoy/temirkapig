@@ -19,7 +19,12 @@ temirkapig/window.py     araç çubuğu, solda ders / hesap / parça ağacı, or
                          bölümün modüllerini gösterir, show_calc(cid) gerekirse bölümü değiştirir, bölüm başına son hesap
                          prefs "sec_last". 3B sahnesi olmayan hesapta (scene3d.has) 2B'ye düşer
 temirkapig/inputs.py     NumBox (ifade yazılır: parse_expr güvenli ayrıştırıcı; tekerlek yalnız odakta, Shift ince / Ctrl kaba),
-                         ChoiceBox, etiketi sürükleyerek değer kaydırma
+                         ChoiceBox, etiketi sürükleyerek değer kaydırma; sayı dışı girdiler: TextBox (In.kind "text"),
+                         GridBox ("table" / "matrix": Excel'den Ctrl+V, ondalık virgül olur). Hepsi value / setValue /
+                         valueChanged; setValue değer değişince sinyal verir (geri al buna dayanır)
+temirkapig/solver_page.py Denklem çözücü bölümü ("solver", Ctrl+4): düzenleyici + Sonuç / Değişkenler (tahmin, sınır, birim) /
+                         Parametrik (tarama + grafik) / İşlevler sekmeleri; yazarken çözer; durum prefs "solver" ve
+                         .tmrkpg "solver" alanı. Birim: işlevden (eqlib Fn.unit), açıklamadaki [birim]'den, x = a + b aktarımı
 temirkapig/shortcuts.py  kısayolların TEK tablosu (SHORTCUTS): QShortcut'lar, F1 listesi, komut paleti ve procedures.KEYS
                          buradan okur; kapsam "app" / "calc" (Devre sayfasında "calc" kısayolları kapalı)
 temirkapig/palette_cmd.py komut paleti (Ctrl+K): hesap / parça / eylem, Türkçe harf duyarsız bulanık arama (fold, search saf)
@@ -96,6 +101,23 @@ temirkapig/diagrams_prod.py, scene3d_prod.py  kaynak, hidrolik / pnömatik
 temirkapig/diagrams_manuf.py, scene3d_manuf.py  imalat (torna, freze, matkap, abkant, tolerans zinciri) ve tahrik seçimi,
                          titreşim yalıtımı
 temirkapig/diagrams_power.py, diagrams_electronics.py  tek hat şemaları, fazör / güç üçgeni, devre şemaları (IEC 60617), Bode
+temirkapig/calc/eqsys.py denklem makinesi (EES gibi): satır başına denklem, eşleştirme + Tarjan bloklar, blok içinde yırtma
+                         (açık atamalar sırayla, kalanlar Newton / aralık arama); hata satır numarasıyla. parametric() tarama
+temirkapig/calc/eqlib.py çözücü işlevleri FUNCS (Fn: işlev, bağımsız değişkenler, kategori, (TR, EN), birim) ve sabitler (ad#).
+                         Birimler EES SI kipi: T °C, P kPa, h kJ/kg, s kJ/(kg·K). Yeni işlev buraya; yardım listesi buradan
+temirkapig/calc/expr.py  hesap girdisi olarak yazılan f(x) için güvenli derleyici (numpy dizileriyle), compile_expr
+temirkapig/calc/stats.py, numeric.py, linalg.py  bölüm "math" (Matematik ve Bilgisayar, Ctrl+3): ölçüm serisi + Chauvenet,
+                         GUM belirsizlik yayılımı, sayısal integral, kök bulma, Ax = b, özdeğerler; çizimler diagrams_math.py
+temirkapig/calc/hvac.py, diagrams_hvac.py  "Isıtma, soğutma ve klima": EN 12831 ısı kaybı, ASHRAE CLTD soğutma yükü, EN 442
+                         radyatör, EN 1264 yerden ısıtma, pompa + EN 12828 genleşme tankı, ısı pompası (EN 14825 bin SCOP),
+                         güneş kolektörü (Liu–Jordan, EN 15316-4-3 f-chart). Katalog / iklim tabloları temsili, kaynak refs'te
+temirkapig/calc/cvol.py, flight.py, diagrams_aero.py  kontrol hacmi (RTT; kütle / momentum / enerji terimleri ayrı çıktı)
+                         ve uçuş (ISA flight.isa(H, dT), flight.Plane performans modeli, diagrams_aero.naca4 profil)
+temirkapig/calc/fracture.py, ballistics.py, diagrams_fracture.py  LEFM (Tada / ASTM E399 / Newman–Raju Y(a), BS 7910 FAD,
+                         Paris + Walker) ve dış balistik (kütle noktası + karesel sürükleme, RK4, Morrison C_D(Re))
+temirkapig/calc/civil.py, diagrams_civil.py  "Betonarme" (TS 500 / TBDY): malzeme tabloları başta (CONCRETE, REBAR, BARS);
+                         section_forces / solve_c gerinim uyumu kiriş M_r ve kolon N–M'de ortak; ACI 211.1 karışım
+                         Bu dört alanın 3B sahnesi yok (scene3d_*.py boş iskelet); alan testleri tests/test_<alan>.py
 temirkapig/calc/checks.py uygunluk denetimleri: CHECKS[id](v, r) -> [(OK/WARN/BAD, (TR, EN))]; sonuç kartı ve raporda
 temirkapig/calc/groups.py girdi / sonuç bölümleri: GROUPS[id] = {"in": [(ad, ilk anahtar)], "out": [...]}; bölüm başlıkları katlanır
 temirkapig/calc/*.py     her ders bir modül, CALCS listesi; calc/__init__.py MODULES sırası, SECTION ve BY_ID. Modül dosyası
@@ -131,7 +153,9 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
    Ekranda / kopyada etiket için `calc.show(key, x, tr)` kullan, `fmt` değil.
 4. Geçersiz girdide `CalcError(tr, en)` at; arayüz mesajı gösterir. Metin içeren sonuç `(TR, EN)` demeti olabilir.
 5. Yeni ders modülü ise `calc/__init__.py` içinde içe aktarmaya, MODULES'a ve _MODS'a ekle; elektrik / elektronikse
-   SECTION'a "elec" yaz (spec calc/ altını kendisi toplar).
+   SECTION'a "elec", matematikse "math" yaz (spec calc/ altını kendisi toplar). window.PREFIX'e iki harfli kod ekle.
+   Tablo / matris / metin girdisi: `In(..., kind="table", cols=("x", "y"))`, `kind="matrix"`, `kind="text"`; değer
+   satır listesi ya da str (Calc.coerce doğrular, rapor ve proje dosyası bunu kullanır).
 6. Modülün `CASES` listesine kaynaklı bir doğrulama örneği (`Case`) ekle; doğrulama penceresi, HD prosedürü ve test onu çalıştırır.
 7. Koşullu girdi: `In(..., show=lambda v: ...)` (ör. kesit tipine göre ölçüler); gizli girdi formda ve raporda görünmez.
 8. Uzun formda `calc/groups.py`'ye bölümler, sınır değerler için `calc/checks.py`'ye denetim ekle (bölümler tüm girdileri
@@ -144,8 +168,8 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
   yigitozsoy.net Tip 3 konik–helisel redüktör sayıları smoke testte doğrulanır.
 - Dişli fazı: dış çiftte pinyon dişi çarka bakar, çarkta boşluk (`local_angle + π/z`); konik çiftte `bevel_pair`,
   planette güneş dişinin sapması planete z_s/z_p ile taşınır. Dönüş hızları `roll_rate` ile temas noktasından.
-- Yeni hesap: 2B çizim (diagrams.py) ve 3B sahne (scene3d.py) ekle; her anahtar için `ctx.part` / `S.anchor` olmalı
-  (smoke test denetler). 3B parçada `keys` = seçilince vurgu rengi, `rel` = hafif boya, `explode` = patlatma yolu (mm).
+- Yeni hesap: 2B çizim (diagrams.py) ekle; 3B sahne (scene3d.py) isteğe bağlı (uygulama önce hesap aracıdır, eğitim
+  anlatımı siteye gider). Her anahtar için `ctx.part` (ve sahne varsa `S.anchor`) olmalı (smoke test denetler). 3B parçada `keys` = seçilince vurgu rengi, `rel` = hafif boya, `explode` = patlatma yolu (mm).
 - Vurgu: gri vurguda (varsayılan) metin rengi, tamga'da renkli vurgu seçilince o renk (kırmızıda ekran görüntüsündeki görünüm).
 - Ekran görüntüsü: 3B görünüm yerel pencere, `window.grab()` onu yakalamaz; `viewer.gl.image()` ile ayrıca alınır.
 
