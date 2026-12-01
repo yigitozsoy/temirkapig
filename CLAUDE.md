@@ -14,7 +14,19 @@ görünmesin, derleme/commit/push yalnızca istenince) kamug'un CLAUDE.md'siyle 
 main.py                  kaynaktan başlatıcı
 temirkapig/app.py        tek örnek (QLocalServer "temirkapig-<kullanıcı>"), tamga_sync kurulumu
 temirkapig/window.py     araç çubuğu, solda ders / hesap / parça ağacı, ortada 3B görünüm ya da 2B çizim, sağda inceleme paneli
-                         (girdiler + sonuçlar Calc tanımından kendiliğinden kurulur), altta patlatma / bakış / durum çubuğu
+                         (girdiler + sonuçlar Calc tanımından kendiliğinden kurulur), altta patlatma / bakış / durum çubuğu.
+                         Üç bölüm: Makine / Elektrik Elektronik / Devre (calc.SECTION, calc.modules_in); ağaç yalnız geçerli
+                         bölümün modüllerini gösterir, show_calc(cid) gerekirse bölümü değiştirir, bölüm başına son hesap
+                         prefs "sec_last". 3B sahnesi olmayan hesapta (scene3d.has) 2B'ye düşer
+temirkapig/inputs.py     NumBox (ifade yazılır: parse_expr güvenli ayrıştırıcı; tekerlek yalnız odakta, Shift ince / Ctrl kaba),
+                         ChoiceBox, etiketi sürükleyerek değer kaydırma
+temirkapig/shortcuts.py  kısayolların TEK tablosu (SHORTCUTS): QShortcut'lar, F1 listesi, komut paleti ve procedures.KEYS
+                         buradan okur; kapsam "app" / "calc" (Devre sayfasında "calc" kısayolları kapalı)
+temirkapig/palette_cmd.py komut paleti (Ctrl+K): hesap / parça / eylem, Türkçe harf duyarsız bulanık arama (fold, search saf)
+temirkapig/verify.py     doğrulama ve test (F9): calc.CASES motoru (run_case / run_all, Qt'siz), test turu kaydı
+                         (%LOCALAPPDATA%\temirkapig\test_runs\*.json), doğrulama raporu ve test kaydı PDF'leri, pencere
+temirkapig/procedures.py elle izlenen test prosedürleri (TP-01…) + her ders için CASES'ten üretilen HD-<DERS>;
+                         docs/TEST_PROSEDURU.md bundan üretilir: python -m temirkapig.procedures --md docs/TEST_PROSEDURU.md
 temirkapig/viewer3d.py   3B görünüm (OpenGL 2.1). kamug/model_viewer.py'den uyarlandı: yerel QOpenGLWindow + createWindowContainer
                          (QOpenGLWidget ana pencereyi OpenGL'li yeniden kurar, kullanma). Vurgu, patlatma, renk kimliğiyle seçme,
                          balon / ölçü / etiketler QPainter ile GL'den sonra.
@@ -44,9 +56,15 @@ temirkapig/diagrams_strength.py, scene3d_strength.py  kiriş (yük şeması + V 
 temirkapig/project.py    .tmrkpg proje dosyası (JSON: format "temirkapig", version, calc, inputs, pins, note). Yalnız bilinen
                          girdiler tutulur, sonuç tutulmaz; yeni sürümün dosyası ProjectError. Kurulum uzantıyı ilişkilendirir,
                          app.py komut satırındaki dosyayı (çalışan örneğe "open <yol>" ile) açar
-temirkapig/report.py     PDF hesap raporu (QTextDocument + QPdfWriter, A4): uygunluk, görünüm resmi, bölümlü tablolar, formüller
+temirkapig/report.py     PDF hesap / proje raporu ve CSV (QTextDocument + QPdfWriter, A4). Sayfalar elle çizilir (üst / alt
+                         bilgi, "Sayfa x / y", başlık bloğu, logo); 2B çizim vektör ve her zaman açık (baskı) renklerde;
+                         proje raporu: kapak + içindekiler + özet, her hesap yeni sayfadan. 25 hesapta ≈10 sn
+temirkapig/report_ui.py  rapor penceresi: başlık bloğu (prefs "report_meta", tarih hariç), içerik seçenekleri, önizleme, CSV
 temirkapig/overlay.py    2B ve 3B ortak işaretler: numaralı balon, seçili parçanın büyük etiketi, ölçü çizgisi, alt simgeli yazı
-temirkapig/calc/base.py  In / Out / Calc / CalcError, fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ)
+temirkapig/calc/base.py  In / Out / Calc / CalcError / Case, fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ);
+                         Calc.show metin (TR, EN) sonuca birim eklemez
+temirkapig/calc/cases.py doğrulama örnekleri (0.6 hesapları): Case(calc, title, inputs, expect, tol, source); kaynak zorunlu
+                         (kitap örneği, standart tablosu ya da modülü çağırmadan elle hesap). 0.7 modülleri kendi CASES'ini tutar
 temirkapig/calc/bolts.py cıvata modülü (Akkurt ekolü: F_ön, F_i, F_k, c_c / c_p, Φ, kuvvet-uzama diyagramı); ISO 261 diş
                          tablosu THREADS, kalite sınıfı → R_m / R_e, Thread / tightening / stiffness yardımcıları
 temirkapig/calc/turbo.py pompa çarkı (Euler, Wiesner kayması), çalışma noktası (tek / paralel / seri), n_q ve NPSH, Pelton
@@ -66,9 +84,22 @@ temirkapig/calc/elements.py "Makine elemanları" (module="elem", EL): basma yay�
 temirkapig/calc/strength.py kiriş (3 mesnet tipi, tekil + yayılı yük, süperpozisyon; r["curves"] x/V/M/y), burkulma
                          (Euler / Johnson), burulma, düzlem gerilme (Mohr), basınçlı kap; kesitler SHAPES + IPE tablosu (section)
 temirkapig/calc/fluids.py boru kaybı, boru hattı + pompa gücü (K katsayıları), debi ölçer (ISO 5167, Re yinelemesi)
+temirkapig/calc/welds.py  kaynak (EN 1993-1-8 köşe kaynağı, alın kaynağı + EN 1993-1-9 / IIW yorulma, eksantrik kaynak grubu)
+temirkapig/calc/fluidpower.py hidrolik / pnömatik silindir (ISO 3320, ISO 15552), hidrolik hat (EN 10305-4, EN 853), akümülatör
+temirkapig/calc/manuf.py tornalama / frezeleme / delme (Kienzle, Sandvik k_c1.1), sac büküm (K faktörü, V kalıp), tolerans zinciri
+temirkapig/calc/power.py, emach.py, electronics.py  bölüm "elec": kablo, kompanzasyon, kısa devre (IEC 60909), üç faz, topraklama,
+                         aydınlatma, UPS; asenkron motor, trafo, jeneratör; LED, bölücü, filtre, op-amp, 555, regülatör, DC-DC,
+                         PCB izi, pil ömrü, MOSFET (electronics.std: E12 / E24 / E96 serileri). Yalnız 2B çizimli
+temirkapig/diagrams_heat.py, scene3d_heat.py  ısı transferi (çok katmanlı duvar, boru yalıtımı, kanatçık, ısı değiştirici,
+                         taşınım, ışınım, toplu kapasite)
+temirkapig/diagrams_prod.py, scene3d_prod.py  kaynak, hidrolik / pnömatik
+temirkapig/diagrams_manuf.py, scene3d_manuf.py  imalat (torna, freze, matkap, abkant, tolerans zinciri) ve tahrik seçimi,
+                         titreşim yalıtımı
+temirkapig/diagrams_power.py, diagrams_electronics.py  tek hat şemaları, fazör / güç üçgeni, devre şemaları (IEC 60617), Bode
 temirkapig/calc/checks.py uygunluk denetimleri: CHECKS[id](v, r) -> [(OK/WARN/BAD, (TR, EN))]; sonuç kartı ve raporda
 temirkapig/calc/groups.py girdi / sonuç bölümleri: GROUPS[id] = {"in": [(ad, ilk anahtar)], "out": [...]}; bölüm başlıkları katlanır
-temirkapig/calc/*.py     her ders bir modül, CALCS listesi; calc/__init__.py MODULES sırası ve BY_ID
+temirkapig/calc/*.py     her ders bir modül, CALCS listesi; calc/__init__.py MODULES sırası, SECTION ve BY_ID. Modül dosyası
+                         isteğe bağlı CASES / CHECKS / GROUPS tutabilir; __init__ ortak listelere ekler
 temirkapig/theme.py      stil sayfası, ThemeManager.apply() (tamga_sync çağırır) → window.restyle()
 temirkapig/palette.py    tamga/palette.py'nin birebir kopyası
 temirkapig/tamga_sync.py tamga/sync/tamga_sync.py'nin birebir kopyası (değiştirme; ana kopya tamga'da)
@@ -99,8 +130,9 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
 3. Seçmeli girdi (M16, 8.8): `In(..., choices=((değer, etiket), ...))` → açılır liste (window.ChoiceBox); değer yine sayı.
    Ekranda / kopyada etiket için `calc.show(key, x, tr)` kullan, `fmt` değil.
 4. Geçersiz girdide `CalcError(tr, en)` at; arayüz mesajı gösterir. Metin içeren sonuç `(TR, EN)` demeti olabilir.
-5. Yeni ders modülü ise `calc/__init__.py` içinde MODULES'a ve içe aktarmaya ekle (spec calc/ altını kendisi toplar).
-6. `tests/smoke_test.py`'ye elle doğrulanmış bir örnek ekle.
+5. Yeni ders modülü ise `calc/__init__.py` içinde içe aktarmaya, MODULES'a ve _MODS'a ekle; elektrik / elektronikse
+   SECTION'a "elec" yaz (spec calc/ altını kendisi toplar).
+6. Modülün `CASES` listesine kaynaklı bir doğrulama örneği (`Case`) ekle; doğrulama penceresi, HD prosedürü ve test onu çalıştırır.
 7. Koşullu girdi: `In(..., show=lambda v: ...)` (ör. kesit tipine göre ölçüler); gizli girdi formda ve raporda görünmez.
 8. Uzun formda `calc/groups.py`'ye bölümler, sınır değerler için `calc/checks.py`'ye denetim ekle (bölümler tüm girdileri
    sırasıyla kapsamalı, smoke test denetler). Formül metninde `M_d1` alt simge olur (base.formula_html); "girdi" yazılmaz.
@@ -141,6 +173,8 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
   (Kart sekmesindeki düğme bunu çalıştırır). Claude masaüstü yalnızca stdio bilir: `npx mcp-remote` köprüsü (Node.js gerekir).
 
 ## Test
-`python tests/smoke_test.py` (TEMIRKAPIG_DATA_DIR geçici klasöre, QT_QPA_PLATFORM=offscreen).
+`python tests/smoke_test.py` (TEMIRKAPIG_DATA_DIR geçici klasöre, QT_QPA_PLATFORM=offscreen). Sonunda bütün calc.CASES'i ve
+alan testlerini (tests/test_<alan>.py içinde run(check); tests/_harness.py) çalıştırır.
+Gözle denetim: `python tests/render_views.py <klasör> <hesap ya da modül ...> [--3d] [--light] [--sel anahtar]` PNG yazar.
 offscreen'de ana pencere gösterildikten sonra `app.processEvents()` çöker (3B görünüm); olay döngüsü gereken test pencereden önce.
 Ekran dışı 2B çizim görüntüsü için `QT_QPA_PLATFORM=windows` kullan (offscreen'de yazı tipi yok, metin kutu çıkar).

@@ -33,6 +33,11 @@ DEFAULTS = {
     "sidebar": True,
     "mode": "3d",            # 3d | 2d
     "inputs": {},            # hesap -> son girilen değerler
+    "section": "mech",       # mech | elec | circuit (0.7 öncesi "elec" devre sayfasıydı: window taşır)
+    "sec_last": {},          # bölüm -> son açılan hesap
+    "favorites": [],         # sık kullanılan hesaplar (ağacın üstünde)
+    "tree_closed": [],       # ağaçta kapalı modüller
+    "palette_recent": [],    # komut paletinde son kullanılanlar
 }
 
 

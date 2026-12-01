@@ -5,21 +5,9 @@ Kullanım: python tests/smoke_test.py
 import math
 import os
 import sys
-import tempfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-os.environ["TEMIRKAPIG_DATA_DIR"] = tempfile.mkdtemp(prefix="temirkapig-test-")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-fails = []
-
-
-def check(name, got, want, rel=1e-3):
-    ok = math.isclose(got, want, rel_tol=rel, abs_tol=1e-9)
-    print(f"{'ok  ' if ok else 'HATA'} {name}: {got:.6g} (beklenen {want:.6g})")
-    if not ok:
-        fails.append(name)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _harness import area_tests, check, fails, run_cases  # noqa: E402
 
 
 def main():
@@ -294,6 +282,9 @@ def main():
     from temirkapig import scene3d
     for c in calc.CALCS:
         v = c.defaults()
+        assert c.id in _dg.DIAGRAMS or scene3d.has(c.id), f"{c.id}: ne 2B çizimi ne 3B sahnesi var"
+        if not scene3d.has(c.id):                         # yalnız 2B çizimli hesap (elektrik / elektronik)
+            continue
         S = scene3d.build(c, v, c.run(v))
         assert S is not None, f"{c.id}: 3B sahne yok"
         missing = [k for k in _dg.keys(c.id) if k not in S.anchors]
@@ -329,6 +320,12 @@ def main():
         assert scene3d.build(gc, v, gc.run(v)) is not None
     print("ok   3B sahneler")
 
+    # doğrulama örnekleri (calc.CASES) ve alan testleri (tests/test_*.py)
+    run_cases()
+    for name, mod in area_tests():
+        print(f"--- {name}")
+        mod.run(check)
+
     # arayüz: her modül, her hesap kartı kurulabilmeli
     from PyQt6.QtWidgets import QApplication
     from temirkapig import theme
@@ -353,6 +350,8 @@ def main():
                 assert k in [h[0] for h in win.canvas._hits], f"{c.id}: {k} çizimde yok"
             else:
                 assert not win.mode_btns["2d"].isEnabled() and win.views.currentIndex() == 0, c.id
+        if not scene3d.has(c.id):
+            assert not win.mode_btns["3d"].isEnabled() and win.views.currentIndex() == 1, c.id
         win.select(None)
     win.show_calc("spur_pair")
     win.panel.spins["z2"].setValue(40)

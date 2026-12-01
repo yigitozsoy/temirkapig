@@ -2,14 +2,15 @@
 aynı yerel OpenGL penceresi + kap düzeni, aynı gölgelendirici ve fare kullanımı. Eklenenler: parça vurgusu,
 patlatma, numaralı balonlar ve ölçüler (QPainter ile üstte), renk kimliğiyle parça seçme.
 
-Sol sürükle: döndür · sağ / orta sürükle ya da Shift + sol: kaydır · tekerlek: yakınlaştır · çift tık: sığdır.
+Sol sürükle: döndür · sağ / orta sürükle ya da Shift + sol: kaydır · tekerlek: yakınlaştır · çift tık: sığdır ·
+sağ tık (sürüklemeden): görünüm menüsü (menu_req).
 """
 import math
 
 import numpy as np
 import time
 
-from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QMatrix4x4, QPainter, QPen, QSurfaceFormat, QVector3D
 from PyQt6.QtOpenGL import (QOpenGLBuffer, QOpenGLFramebufferObject, QOpenGLFramebufferObjectFormat, QOpenGLShader,
                             QOpenGLShaderProgram, QOpenGLVersionFunctionsFactory, QOpenGLVersionProfile, QOpenGLWindow)
@@ -111,6 +112,7 @@ class Viewer3D(QWidget):
 class _GLView(QOpenGLWindow):
     picked = pyqtSignal(object)
     zoomed = pyqtSignal(float)
+    menu_req = pyqtSignal(QPoint)        # sağ tık (sürüklemeden): görünüm menüsü
 
     FOV = 32.0
     DEF_YAW, DEF_PITCH = -32.0, 20.0
@@ -679,6 +681,9 @@ class _GLView(QOpenGLWindow):
             if key is None:
                 key = self._pick_mesh(e.position())
             self.picked.emit(key)
+        elif e.button() == Qt.MouseButton.RightButton and not self._moved:
+            self._drag = None
+            self.menu_req.emit(e.globalPosition().toPoint())
         self._drag = None
         e.accept()
 

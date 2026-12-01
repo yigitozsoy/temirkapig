@@ -69,6 +69,8 @@ class Calc:
 
     def show(self, key, x, tr=True):
         """Değer + birim; seçmeli girdide etiket (M16, 8.8)."""
+        if isinstance(x, (tuple, str)):              # metin sonuç ("yalnız fark kuvvetlendiricide"): birim eklenmez
+            return fmt(x, tr)
         for i in self.inputs:
             if i.key == key and i.choices:
                 return i.choice_label(x, tr)
@@ -82,6 +84,20 @@ class Calc:
         v = self.defaults()
         v.update({k: float(x) for k, x in values.items() if k in v})
         return self.fn(v)
+
+
+@dataclass
+class Case:
+    """Doğrulama örneği: kaynaktan (ders kitabı örneği, standart tablosu, elle hesap) bilinen sonuç.
+
+    inputs yalnız varsayılandan farklı girdiler; expect çıktı anahtarı -> beklenen sayı. tol bağıl tolerans
+    (kitap 3-4 basamak yuvarladığı için varsayılan %1). Doğrulama penceresi ve duman testi CASES'i çalıştırır."""
+    calc: str
+    title: tuple
+    inputs: dict
+    expect: dict
+    tol: float = 0.01
+    source: str = ""
 
 
 _SUB = re.compile(r"([A-Za-zα-ωΑ-Ω])_([A-Za-z0-9α-ωçğıöşü]+(?:,[0-9]+)?)")

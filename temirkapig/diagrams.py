@@ -503,6 +503,16 @@ from .diagrams_elem import ELEM_DIAGRAMS  # noqa: E402
 DIAGRAMS.update(ELEM_DIAGRAMS)
 from .diagrams_strength import STRENGTH_DIAGRAMS  # noqa: E402
 DIAGRAMS.update(STRENGTH_DIAGRAMS)
+from .diagrams_heat import HEAT_DIAGRAMS  # noqa: E402
+from .diagrams_prod import PROD_DIAGRAMS  # noqa: E402
+from .diagrams_power import POWER_DIAGRAMS  # noqa: E402
+from .diagrams_electronics import ELECTRONICS_DIAGRAMS  # noqa: E402
+from .diagrams_manuf import MANUF_DIAGRAMS  # noqa: E402
+DIAGRAMS.update(MANUF_DIAGRAMS)
+DIAGRAMS.update(HEAT_DIAGRAMS)
+DIAGRAMS.update(PROD_DIAGRAMS)
+DIAGRAMS.update(POWER_DIAGRAMS)
+DIAGRAMS.update(ELECTRONICS_DIAGRAMS)
 
 
 def keys(cid):

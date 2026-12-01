@@ -98,7 +98,6 @@ def tinted(path, height, dpr=1.0, col=None):
 
 def stylesheet():
     c = pal()
-    acc = accent()
     h, hf = hl(), hl_fg()
     panel = c["card"] if is_dark() else c["bg2"]
     st = status()
@@ -108,8 +107,9 @@ QMainWindow, #Root {{ background: {c['bg']}; }}
 QToolTip {{ background: rgba(97,97,97,0.92); color: #ffffff; border: none; padding: 5px 8px; border-radius: 4px; }}
 QScrollArea, #Scroll > QWidget > QWidget {{ background: transparent; border: none; }}
 #Pane {{ background: transparent; }}
-QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar:vertical {{ background: transparent; width: 9px; margin: 2px 2px 2px 1px; }}
 QScrollBar::handle:vertical {{ background: {c['scroll']}; border-radius: 3px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed {{ background: {c['text3']}; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ height: 0; width: 0; background: none; }}
 QScrollBar:horizontal {{ height: 0; }}
 #Divider {{ background: {c['divider']}; border: none; max-height: 1px; min-height: 1px; }}
@@ -122,23 +122,42 @@ QSplitter::handle {{ background: {c['divider']}; }}
 #IconBtn, #IconBtnBox {{ font-family: {ICON}; font-size: 11pt; background: transparent; border: none; border-radius: 6px;
                         min-width: 32px; max-width: 32px; min-height: 30px; max-height: 30px; padding: 0; color: {c['text2']}; }}
 #IconBtn:hover {{ background: {c['hover']}; color: {c['text']}; }}
-#IconBtn:disabled {{ color: {c['text3']}; }}
+#IconBtn:pressed {{ background: {c['pressed']}; }}
+#IconBtn:disabled {{ color: {c['text3']}; background: transparent; }}
 #IconBtnBox {{ background: {c['surface']}; min-height: 36px; max-height: 36px; min-width: 38px; max-width: 38px; border-radius: 8px; }}
 #IconBtnBox:hover {{ background: {c['surface_hover']}; color: {c['text']}; }}
+#IconBtnBox:pressed {{ background: {c['pressed']}; }}
 QPushButton#Tool {{ background: transparent; border: none; border-radius: 6px; min-height: 30px; padding: 0; }}
 QPushButton#Tool:hover {{ background: {c['hover']}; }}
 QPushButton#Tool:checked {{ background: {c['selected']}; }}
+QPushButton#Tool:pressed {{ background: {c['pressed']}; }}
+QPushButton#Tool:disabled {{ background: transparent; }}
+#ToolText:disabled, #ToolGlyph:disabled {{ color: {c['text3']}; }}
 QPushButton#Tool::menu-indicator {{ image: none; width: 0; }}
-QMenu#Menu {{ background: {panel}; border: 1px solid {c['divider']}; border-radius: 8px; padding: 4px; }}
-QMenu#Menu::item {{ padding: 6px 28px 6px 12px; border-radius: 5px; background: transparent; }}
-QMenu#Menu::item:selected {{ background: {c['hover']}; }}
-QMenu#Menu::separator {{ height: 1px; background: {c['divider']}; margin: 4px 6px; }}
+QMenu {{ background: {panel}; border: 1px solid {c['divider']}; border-radius: 8px; padding: 4px; }}
+QMenu::item {{ padding: 6px 28px 6px 12px; border-radius: 5px; background: transparent; color: {c['text']}; }}
+QMenu::item:selected {{ background: {c['hover']}; }}
+QMenu::item:disabled {{ color: {c['text3']}; }}
+QMenu::separator {{ height: 1px; background: {c['divider']}; margin: 4px 6px; }}
+QMenu::right-arrow {{ width: 8px; height: 8px; }}
+QDialog {{ background: {panel}; }}
+QLineEdit#PaletteEdit {{ selection-background-color: rgba(128,128,128,0.45); selection-color: {c['text']}; }}
 #IconBtnBox:checked {{ background: {c['selected']}; color: {c['text']}; }}
 #ToolGlyph {{ font-family: {ICON}; font-size: 10.5pt; color: {c['text2']}; background: transparent; }}
 #ToolText {{ background: transparent; }}
 #Search {{ background: {c['input_bg']}; border: 1px solid {c['input_border']}; border-radius: 8px; min-height: 30px;
-          padding: 0 6px; selection-background-color: {acc}; }}
+          padding: 0 6px; selection-background-color: rgba(128,128,128,0.45); selection-color: {c['text']}; }}
 #Search:focus {{ border-color: {c['text3']}; }}
+#Palette {{ background: {panel}; border: 1px solid {c['input_border']}; border-radius: 12px; }}
+QLineEdit#PaletteEdit {{ background: transparent; border: none; border-bottom: 1px solid {c['divider']}; border-radius: 0;
+                        min-height: 38px; padding: 0 8px; font-size: 11pt; }}
+QListWidget#PaletteList {{ background: transparent; border: none; outline: 0; }}
+#Toast {{ background: rgba(97,97,97,0.94); color: #ffffff; border-radius: 6px; padding: 6px 12px; font-size: 9pt; }}
+#KbdGroup {{ color: {c['text2']}; font-size: 8.5pt; font-weight: 600; padding-top: 6px; letter-spacing: 0.3px; }}
+#KbdName {{ color: {c['text']}; padding: 3px 0; }}
+#Kbd {{ background: {c['surface']}; border: 1px solid {c['input_border']}; border-radius: 4px; padding: 1px 7px;
+        font-family: "{TECH}"; font-size: 9pt; color: {c['text']}; }}
+#KbdSep {{ color: {c['text3']}; }}
 #SearchGlyph {{ font-family: {ICON}; font-size: 9.5pt; color: {c['text3']}; background: transparent; }}
 #BarGlyph {{ font-family: {ICON}; font-size: 10pt; color: {c['text2']}; }}
 
@@ -159,6 +178,7 @@ QTreeWidget#Tree::branch:hover {{ background: {c['hover']}; }}
 #Faint {{ color: {c['text3']}; font-size: 8.5pt; }}
 #ColHead {{ color: {c['text3']}; font-size: 8.5pt; }}
 #InName {{ color: {c['text2']}; }}
+#InName:hover {{ color: {c['text']}; }}
 #InName[sel="true"] {{ color: {c['text']}; font-weight: 600; }}
 #Sym {{ font-family: "Cambria Math", "Segoe UI"; font-size: 10.5pt; color: {c['text2']}; background: transparent; }}
 #RowName {{ color: {c['text2']}; background: transparent; }}
@@ -196,10 +216,14 @@ QTabBar#Tabs::tab:hover {{ color: {c['text']}; }}
 
 QPushButton {{ background: {c['surface']}; border: none; border-radius: 8px; padding: 0 14px; min-height: 32px; font-weight: 600; }}
 QPushButton:hover {{ background: {c['surface_hover']}; }}
+QPushButton:pressed {{ background: {c['pressed']}; }}
+QPushButton:disabled {{ color: {c['text3']}; }}
 QPushButton#Primary {{ background: {h}; color: {hf}; min-height: 36px; }}
 QPushButton#Primary:hover {{ background: {h}; border: 1px solid {c['text3']}; }}
+QPushButton#Primary:pressed {{ background: {c['text2']}; border: none; }}
 QPushButton#Flat {{ background: transparent; color: {c['text2']}; font-weight: 500; min-height: 26px; padding: 0 8px; }}
 QPushButton#Flat:hover {{ background: {c['hover']}; color: {c['text']}; }}
+QPushButton#Flat:pressed {{ background: {c['pressed']}; }}
 QSlider#Zoom::groove:horizontal {{ height: 3px; background: {c['divider']}; border-radius: 1px; }}
 QSlider#Zoom::sub-page:horizontal {{ background: {h}; border-radius: 1px; }}
 QSlider#Zoom::handle:horizontal {{ background: {h}; width: 12px; height: 12px; margin: -5px 0; border-radius: 6px; }}
@@ -210,13 +234,15 @@ QComboBox#ViewCombo QAbstractItemView {{ background: {panel}; border: 1px solid 
                                           selection-color: {c['text']}; outline: 0; }}
 QComboBox#ChoiceBox {{ background: {c['input_bg']}; border: 1px solid {c['input_border']}; border-radius: 6px;
                       padding: 0 8px; min-height: 28px; }}
-QComboBox#ChoiceBox:focus, QComboBox#ChoiceBox:hover {{ border-color: {h}; }}
+QComboBox#ChoiceBox:hover {{ border-color: {c['text3']}; }}
+QComboBox#ChoiceBox:focus {{ border-color: {c['text2']}; }}
 QComboBox#ChoiceBox::drop-down {{ border: none; width: 18px; }}
 QComboBox#ChoiceBox QAbstractItemView {{ background: {panel}; border: 1px solid {c['divider']}; selection-background-color: {c['selected']};
                                          selection-color: {c['text']}; outline: 0; }}
 QDoubleSpinBox {{ background: {c['input_bg']}; border: 1px solid {c['input_border']}; border-radius: 6px;
-                  padding: 0 8px; min-height: 28px; selection-background-color: {acc}; }}
-QDoubleSpinBox:focus {{ border-color: {h}; }}
+                  padding: 0 8px; min-height: 28px; selection-background-color: rgba(128,128,128,0.45); selection-color: {c['text']}; }}
+QDoubleSpinBox:hover {{ border-color: {c['text3']}; }}
+QDoubleSpinBox:focus {{ border-color: {c['text2']}; }}
 QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ width: 0; border: none; }}
 QDoubleSpinBox::up-arrow, QDoubleSpinBox::down-arrow {{ width: 0; height: 0; image: none; }}
 """

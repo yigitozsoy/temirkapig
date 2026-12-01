@@ -6,21 +6,25 @@ import math
 import os
 import time
 
-from PyQt6.QtCore import QEvent, QLocale, QPointF, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QFont, QGuiApplication, QIcon, QKeySequence, QPainter, QShortcut, QTransform
-from PyQt6.QtWidgets import (QButtonGroup, QComboBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMenu,
-                             QMessageBox, QFileDialog,
-                             QPushButton, QScrollArea, QSizePolicy, QSlider, QSplitter, QStackedWidget, QTabBar, QTreeWidget,
-                             QTreeWidgetItem, QVBoxLayout, QWidget)
+from PyQt6.QtCore import QEvent, QLocale, QPoint, QPointF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QFont, QFontMetrics, QGuiApplication, QIcon, QKeySequence, QPainter, QShortcut, QTransform
+from PyQt6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+                             QLineEdit, QMainWindow, QMenu, QMessageBox, QFileDialog, QPushButton, QScrollArea,
+                             QSizePolicy, QSlider, QSplitter, QStackedWidget, QTabBar, QTreeWidget, QTreeWidgetItem,
+                             QVBoxLayout, QWidget)
 
-from . import __version__, calc, diagrams, overlay, project, scene3d, theme
+from . import __version__, calc, diagrams, overlay, project, scene3d, shortcuts, theme
 from .calc import checks, groups
 from .calc.base import CalcError, fmt, formula_html
 from .config import asset, prefs
 from .i18n import is_tr, t, tr
+from .inputs import ChoiceBox, NumBox, ScrubLabel
+from .palette_cmd import fold
 
 ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"'
-PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "drives": "KZ", "mech": "ME", "dynamics": "MD", "strength": "MK", "heat": "IT", "charts": "DG", "mat": "MZ", "elem": "EL"}
+PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "drives": "KZ", "mech": "ME", "dynamics": "MD", "strength": "MK", "heat": "IT", "charts": "DG", "mat": "MZ", "elem": "EL",
+          "fluidpower": "HP", "welds": "KB", "manuf": "IM", "power": "ET", "emach": "EM", "electronics": "ED"}
+SECTIONS = ("mech", "elec", "circuit")
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 
@@ -59,6 +63,23 @@ def _icon_btn(glyph, tip, name="IconBtn"):
     return b
 
 
+def _tip(text, sid):
+    """İpucu + kısayol: 'Geri  (Alt+Left)'."""
+    keys = shortcuts.keys_of(sid)
+    return f"{text}  ({shortcuts.native(keys[0])})" if keys else text
+
+
+class ElideLabel(QLabel):
+    """Sığmayan yazı kesik kalmasın: sonu '…' ile kısaltılır."""
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        r = self.contentsRect()
+        p.drawText(r, int(self.alignment()) | int(Qt.AlignmentFlag.AlignVCenter),
+                   self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, r.width()))
+
+
 def _defn(c, key):
     for x in c.inputs + c.outputs:
         if x.key == key:
@@ -66,42 +87,11 @@ def _defn(c, key):
     return None
 
 
-class NumBox(QDoubleSpinBox):
-    """Sondaki gereksiz sıfırları göstermez (3,00 → 3)."""
-
-    def textFromValue(self, v):
-        s = self.locale().toString(v, "f", self.decimals())
-        dp = self.locale().decimalPoint()
-        if dp in s:
-            s = s.rstrip("0").rstrip(dp)
-        return s
-
-
-class ChoiceBox(QComboBox):
-    """Seçmeli girdi (M16, 8.8): NumBox gibi value / setValue / valueChanged(float)."""
-    valueChanged = pyqtSignal(float)
-
-    def __init__(self, inp, tr_):
-        super().__init__()
-        self.setObjectName("ChoiceBox")
-        self.setFixedWidth(150)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._vals = [float(v) for v, _ in inp.choices]
-        for v, lab in inp.choices:
-            self.addItem(fmt(lab, tr_))
-        self.currentIndexChanged.connect(lambda i: self.valueChanged.emit(self._vals[i]) if i >= 0 else None)
-
-    def value(self):
-        return self._vals[self.currentIndex()]
-
-    def setValue(self, x):
-        self.setCurrentIndex(min(range(len(self._vals)), key=lambda i: abs(self._vals[i] - float(x))))
-
-
 # ------------------------------------------------------------------ tuval
 class Canvas(QWidget):
     picked = pyqtSignal(object)
     zoomed = pyqtSignal(float)
+    menu_req = pyqtSignal(QPoint)
 
     def __init__(self):
         super().__init__()
@@ -185,7 +175,31 @@ class Canvas(QWidget):
         if e.button() == Qt.MouseButton.LeftButton and key:
             self.picked.emit(key)
             return
-        self._drag = (e.position(), QPointF(self.pan), False)
+        if e.button() == Qt.MouseButton.RightButton:     # sağ tık menüsü (contextMenuEvent)
+            return
+        self._drag = (e.position(), QPointF(self.pan), e.button() == Qt.MouseButton.MiddleButton)
+        if e.button() == Qt.MouseButton.MiddleButton:
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def contextMenuEvent(self, e):
+        self.menu_req.emit(e.globalPos())
+
+    def keyPressEvent(self, e):
+        k = e.key()
+        if e.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
+            return super().keyPressEvent(e)
+        if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.set_zoom(self.zoom * 1.15)
+        elif k in (Qt.Key.Key_Minus, Qt.Key.Key_Underscore):
+            self.set_zoom(self.zoom / 1.15)
+        elif k == Qt.Key.Key_0:
+            self.fit()
+        elif k in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down):
+            d = {Qt.Key.Key_Left: (40, 0), Qt.Key.Key_Right: (-40, 0), Qt.Key.Key_Up: (0, 40), Qt.Key.Key_Down: (0, -40)}[k]
+            self.pan += QPointF(*d)
+            self.update()
+        else:
+            super().keyPressEvent(e)
 
     def mouseMoveEvent(self, e):
         if self._drag:
@@ -225,15 +239,20 @@ class Canvas(QWidget):
 
 # ------------------------------------------------------------------ inceleme paneli
 class Row(QFrame):
-    """Sonuç satırı: sembol, ad, değer, birim. Tıklanınca parçayı seçer."""
+    """Sonuç satırı: sembol, ad, değer, birim. Tıklanınca parçayı seçer; çift tık değeri kopyalar; sağ tık menüsü
+    (değer, "sembol = değer birim", formül); üstüne gelince formül ipucu."""
     clicked = pyqtSignal(str)
+    copied = pyqtSignal(str)
 
     def __init__(self, o):
         super().__init__()
-        self.key = o.key
+        self.key, self.o = o.key, o
         self.setObjectName("Row")
         self.setProperty("sel", False)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        if o.formula and o.formula not in ("girdi", "input"):
+            fx = formula_html(o.formula)
+            self.setToolTip(f"{_sym(o.sym)} = {fx}" if o.sym else fx)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(8, 5, 8, 5)
         lay.setSpacing(8)
@@ -242,7 +261,6 @@ class Row(QFrame):
         lay.addWidget(s)
         nm = _label(tr(o.name), "RowName", wrap=True)          # uzun adlar paneli genişletmesin
         nm.setMinimumWidth(40)
-        nm.setToolTip(o.formula)
         lay.addWidget(nm, 1)
         self.ref = _label("", "RefVal")                         # sabitlenen sonuç (karşılaştırma)
         self.ref.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -257,6 +275,13 @@ class Row(QFrame):
         u.setFixedWidth(48)
         lay.addWidget(u)
 
+    def fit_value(self):
+        """Kısa değer seçilince (kalın) iki satıra kırılmasın: en küçük genişlik kalın yazıya göre."""
+        f = QFont(self.value.font())
+        f.setBold(True)
+        w = QFontMetrics(f).horizontalAdvance(self.value.text()) + 6
+        self.value.setMinimumWidth(min(150, w))
+
     def set_sel(self, on):
         if self.property("sel") != on:
             self.setProperty("sel", on)
@@ -264,8 +289,43 @@ class Row(QFrame):
                 w.style().unpolish(w)
                 w.style().polish(w)
 
-    def mousePressEvent(self, _e):
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.key)
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._copy(self.text_value())
+
+    def text_value(self):
+        v = self.value.text()
+        return "" if v == "—" else v
+
+    def text_line(self):
+        v = self.text_value()
+        s = f"{self.o.sym} = {v}" if self.o.sym else v
+        if isinstance(getattr(self, "raw", None), (tuple, str)):     # metin sonuçta birim yok
+            return s
+        return f"{s} {self.o.unit}".rstrip()
+
+    def _copy(self, text):
+        if text:
+            QGuiApplication.clipboard().setText(text)
+            self.copied.emit(text)
+
+    def contextMenuEvent(self, e):
         self.clicked.emit(self.key)
+        m = QMenu(self)
+        m.setObjectName("Menu")
+        has = bool(self.text_value())
+        m.addAction(t("copy_value"), lambda: self._copy(self.text_value())).setEnabled(has)
+        line = self.text_line()
+        m.addAction(t("copy_line", s=(line if len(line) < 40 else line[:38] + "…").replace("&", "&&")),
+                    lambda: self._copy(self.text_line())).setEnabled(has)
+        if self.o.formula and self.o.formula not in ("girdi", "input"):
+            f = f"{self.o.sym} = {self.o.formula}" if self.o.sym else self.o.formula
+            m.addAction(t("copy_formula"), lambda: self._copy(f))
+        m.exec(e.globalPos())
 
 
 GLYPH = {checks.OK: "", checks.WARN: "", checks.BAD: ""}
@@ -289,6 +349,7 @@ class Verdict(QFrame):
         while self.lay.count():
             it = self.lay.takeAt(0)
             if it.widget():
+                it.widget().hide()
                 it.widget().deleteLater()
             elif it.layout():
                 _clear(it.layout())
@@ -325,6 +386,7 @@ def _clear(layout):
     while layout.count():
         it = layout.takeAt(0)
         if it.widget():
+            it.widget().hide()
             it.widget().deleteLater()
         elif it.layout():
             _clear(it.layout())
@@ -389,6 +451,7 @@ class Inspector(QFrame):
         self.btn_copy.setObjectName("Primary")
         self.btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_copy.clicked.connect(self.copy_req.emit)
+        self.btn_copy.setToolTip(_tip(t("copy"), "copy_results"))
         foot.addWidget(self.btn_copy, 1)
         self.btn_pin = _icon_btn("", t("pin"), "IconBtnBox")
         self.btn_pin.setCheckable(True)
@@ -444,15 +507,12 @@ class Inspector(QFrame):
             g.setVerticalSpacing(6)
             g.setColumnStretch(0, 1)
             for r, i in enumerate(items):
-                nm = QLabel(html.escape(tr(i.name), quote=False))
-                nm.setObjectName("InName")
-                nm.setWordWrap(True)
-                nm.setMinimumWidth(40)
-                nm.setProperty("sel", False)
+                text = html.escape(tr(i.name), quote=False)
                 if i.choices:
                     sp = ChoiceBox(i, is_tr())
                     sp.setValue(values.get(i.key, i.default))
                     sp.valueChanged.connect(lambda val, k=i.key: self.changed.emit(k, val))
+                    nm = QLabel(text)
                     nm.setToolTip(i.sym.replace("_", ""))
                 else:
                     sp = NumBox()
@@ -467,12 +527,20 @@ class Inspector(QFrame):
                     sp.setAlignment(Qt.AlignmentFlag.AlignRight)
                     sp.setValue(values.get(i.key, i.default))
                     sp.valueChanged.connect(lambda val, k=i.key: self.changed.emit(k, val))
+                    sp.advance.connect(lambda back, k=i.key: self.focus_next(k, back))
                     sp.lineEdit().installEventFilter(self)
                     sp.lineEdit().setProperty("key", i.key)
-                    rng = t("range", lo=fmt(i.lo, is_tr()), hi=fmt(i.hi, is_tr()), u=i.unit).strip()
+                    lo, hi = fmt(i.lo, is_tr()), fmt(i.hi, is_tr())
+                    rng = t("range", lo=lo, hi=hi, u=i.unit).strip()
                     tip = f"{i.sym.replace('_', '')}  ·  {rng}" if i.sym else rng
+                    sp.range_tip = t("range_clamped", lo=lo, hi=hi, u=i.unit).replace("  ", " ")
+                    nm = ScrubLabel(text, sp)
                     nm.setToolTip(tip)
                     sp.setToolTip(tip)
+                nm.setObjectName("InName")
+                nm.setWordWrap(True)
+                nm.setMinimumWidth(40)
+                nm.setProperty("sel", False)
                 sp.setFixedWidth(150)
                 g.addWidget(nm, r, 0)
                 g.addWidget(sp, r, 1)
@@ -505,6 +573,7 @@ class Inspector(QFrame):
             for o in items:
                 row = Row(o)
                 row.clicked.connect(lambda k: self.picked.emit(k))
+                row.copied.connect(lambda x: self.toast(t("copied_x", x=x if len(x) < 48 else x[:46] + "…")))
                 box.addWidget(row)
                 self.rows[o.key], self.vals[o.key] = row, row.value
             self._group(lay, c, "out", gname, box, [o.key for o in items])
@@ -567,6 +636,58 @@ class Inspector(QFrame):
             self.spins[i.key].setVisible(on)
             self.in_labels[i.key].setVisible(on)
 
+    def focus_input(self, key):
+        sp = self.spins.get(key)
+        if sp is None:
+            return False
+        self.open_group_of(key)
+        if self.tabs.currentIndex() != 0:
+            self.tabs.setCurrentIndex(0)
+        sc = self.stack.widget(0)
+        if isinstance(sc, QScrollArea):
+            sc.ensureWidgetVisible(sp, 0, 40)
+        sp.setFocus(Qt.FocusReason.TabFocusReason)
+        if isinstance(sp, NumBox):
+            sp.selectAll()
+        return True
+
+    def visible_inputs(self):
+        if not self.calc:
+            return []
+        return [i.key for i in self.calc.inputs if i.key in self.spins and i.visible(self._values())]
+
+    def _values(self):
+        return {k: sp.value() for k, sp in self.spins.items()}
+
+    def focus_first(self):
+        keys = self.visible_inputs()
+        return self.focus_input(keys[0]) if keys else False
+
+    def focus_next(self, key, back=False):
+        """Enter: sıradaki (Shift+Enter: önceki) görünür girdiye geç; sonuncudan sonra başa döner."""
+        keys = self.visible_inputs()
+        if key not in keys:
+            return
+        i = (keys.index(key) + (-1 if back else 1)) % len(keys)
+        self.focus_input(keys[i])
+
+    def toast(self, text, ms=1600):
+        """Kısa bildirim (Kopyalandı): panelin altında, düğmelerin üstünde."""
+        lb = getattr(self, "_toast", None)
+        if lb is None:
+            lb = self._toast = QLabel(self)
+            lb.setObjectName("Toast")
+            lb.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            self._toast_timer = QTimer(self)
+            self._toast_timer.setSingleShot(True)
+            self._toast_timer.timeout.connect(lb.hide)
+        lb.setText(text)
+        lb.adjustSize()
+        lb.move(max(8, (self.width() - lb.width()) // 2), self.height() - lb.height() - 64)
+        lb.show()
+        lb.raise_()
+        self._toast_timer.start(ms)
+
     def open_group_of(self, key):
         """Seçilen anahtar kapalı bir bölümdeyse bölümü açar."""
         for head, box, keys in self.groups:
@@ -604,9 +725,11 @@ class Inspector(QFrame):
             row.value.style().polish(row.value)
         for k, lb in self.vals.items():
             lb.setText(fmt(result.get(k), is_tr()) if result else "—")
+            self.rows[k].raw = result.get(k) if result else None
+            self.rows[k].fit_value()
         for k, lb in self.f_vals.items():
             o = _defn(self.calc, k)
-            lb.setText(f"= {fmt(result.get(k), is_tr())} {o.unit}".strip() if result else "")
+            lb.setText(f"= {self.calc.show(k, result.get(k), is_tr())}" if result else "")
 
     def set_sel(self, key):
         if key:
@@ -637,17 +760,21 @@ class MainWindow(QMainWindow):
         self.file, self.dirty, self.note = None, False, ""
         self.pins = {}                    # hesap -> sabitlenen girdiler (karşılaştırma)
         self.undo_stack, self.redo_stack, self._undoing = [], [], False
+        self.sec = None
+        self._scene_timer = QTimer(self)                  # yazarken 3B sahne her tuşta değil, kısa gecikmeyle kurulur
+        self._scene_timer.setSingleShot(True)
+        self._scene_timer.setInterval(80)
+        self._scene_timer.timeout.connect(self._build_scene)
+        if prefs.get("section_v") != 2:                  # 0.7 öncesi: "elec" devre sayfasıydı
+            if prefs.get("section") == "elec":
+                prefs.set("section", "circuit")
+            prefs.set("section_v", 2)
         from .electro.page import ElectroPage
         self.electro = ElectroPage()      # tema değişince build() yeniden kurar; web görünümü korunur
         self.build()
-        last = prefs.get("last_calc")
-        self.show_calc(last if last in calc.BY_ID else "spur_pair")
-        for seq, fn in ((QKeySequence.StandardKey.New, self.new_file), (QKeySequence.StandardKey.Open, self.open_file),
-                        (QKeySequence.StandardKey.Save, self.save_file), (QKeySequence.StandardKey.SaveAs, self.save_as),
-                        (QKeySequence.StandardKey.Print, self.export_pdf), (QKeySequence.StandardKey.Undo, self.undo),
-                        (QKeySequence.StandardKey.Redo, self.redo), ("Ctrl+Shift+Z", self.redo)):
-            sc = QShortcut(QKeySequence(seq), self)
-            sc.activated.connect(fn)
+        sec = self.sec
+        self.show_calc(self._last_of("mech" if sec == "circuit" else sec), switch=False)
+        self._install_shortcuts()
         self._title()
         geo = prefs.get("window_geometry")
         if isinstance(geo, list) and len(geo) == 4:
@@ -692,7 +819,8 @@ class MainWindow(QMainWindow):
         self.side.setVisible(bool(prefs.get("sidebar", True)))
         self.setCentralWidget(root)
         self.set_mode(prefs.get("mode", "3d") if prefs.get("mode") in ("3d", "2d") else "3d")
-        self.set_section(prefs.get("section", "mech"), save=False)
+        sec = self.sec or prefs.get("section", "mech")
+        self._apply_section(sec if sec in SECTIONS else "mech", save=False)
 
     def _toolbar(self):
         self._tools = []
@@ -718,7 +846,7 @@ class MainWindow(QMainWindow):
         lay.addSpacing(4)
         self.sec_grp = QButtonGroup(bar)
         self.sec_btns = {}
-        for sec, glyph in (("mech", ""), ("elec", "")):
+        for sec, glyph in (("mech", ""), ("elec", ""), ("circuit", "")):
             sb = self._tool(glyph, t(f"sec_{sec}"), checkable=True)
             self.sec_grp.addButton(sb)
             sb.clicked.connect(lambda _c=False, s_=sec: self.set_section(s_))
@@ -727,13 +855,13 @@ class MainWindow(QMainWindow):
         lay.addSpacing(6)
         lay.addWidget(_divider(True))
         lay.addSpacing(6)
-        self._tb_lay, self._tb_from = lay, lay.count()     # buradan sonrası yalnızca Makine bölümünde
-        b = _icon_btn("", t("sidebar"))
+        self._tb_lay, self._tb_from = lay, lay.count()     # buradan sonrası yalnızca hesap bölümlerinde
+        b = _icon_btn("", _tip(t("sidebar"), "sidebar"))
         b.clicked.connect(self.toggle_sidebar)
         lay.addWidget(b)
-        self.btn_back = _icon_btn("", t("back"))
+        self.btn_back = _icon_btn("", _tip(t("back"), "back"))
         self.btn_back.clicked.connect(lambda: self.go(-1))
-        self.btn_fwd = _icon_btn("", t("forward"))
+        self.btn_fwd = _icon_btn("", _tip(t("forward"), "forward"))
         self.btn_fwd.clicked.connect(lambda: self.go(1))
         lay.addWidget(self.btn_back)
         lay.addWidget(self.btn_fwd)
@@ -809,24 +937,31 @@ class MainWindow(QMainWindow):
         daraltır; sığınca geri getirir."""
         if not getattr(self, "_tools", None) or not hasattr(self, "search"):
             return
-        short = set(self.view_btns.values()) | {self._rb}
+        # yazının gizlenme sırası (küçük önce): görünüm düğmeleri, kesit / oynat, 3B / çizim ve dosya, bölümler
+        rank = {b: 1 for b in list(self.view_btns.values()) + [self._rb]}
+        rank.update({self.btn_section: 2, self.btn_play: 2})
+        rank.update({b: 3 for b in list(self.mode_btns.values()) + [self.btn_file]})
+        rank.update({b: 4 for b in self.sec_btns.values()})
+        sids = {self.sec_btns[s]: "sec_" + s for s in self.sec_btns}
+        sids[self.mode_btns["3d"]] = sids[self.mode_btns["2d"]] = "toggle_mode"
 
         def apply(level):
             for b, tx, inner, wfull in self._tools:
-                show = level == 0 or (level == 1 and b not in short)
+                show = level < rank.get(b, 3)
                 tx.setVisible(show)
                 inner.setContentsMargins(10, 0, 12, 0) if show else inner.setContentsMargins(0, 0, 0, 0)
                 inner.setAlignment(Qt.AlignmentFlag.AlignLeft if show else Qt.AlignmentFlag.AlignCenter)
                 b.setMinimumWidth(wfull if show else 36)
                 b.setMaximumWidth(16777215 if show else 36)
-                b.setToolTip("" if show else tx.text())
+                sid = sids.get(b)
+                b.setToolTip(_tip(tx.text(), sid) if sid else ("" if show else tx.text()))
             self.search.setFixedWidth(230 if level < 2 else 170)
-            self._appname.setVisible(level < 2 or self.width() > 900)
+            self._appname.setVisible(level < 3 or self.width() > 900)
             self._bar.layout().invalidate()
             return self._bar.layout().minimumSize().width()
         w = self.width()
-        for level in (0, 1, 2):
-            if apply(level) <= w or level == 2:
+        for level in (0, 1, 2, 3, 4):
+            if apply(level) <= w or level == 4:
                 break
 
     def _sidebar(self):
@@ -853,17 +988,31 @@ class MainWindow(QMainWindow):
         self.tree.header().setStretchLastSection(False)
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.tree_items, self.part_items = {}, {}
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._tree_menu)
+        self.tree_items, self.part_items, self.mod_items = {}, {}, {}
         bold = QFont()
         bold.setWeight(QFont.Weight.DemiBold)
+        self._bold = bold
+        self.fav_item = QTreeWidgetItem([t("favorites"), ""])        # sık kullanılanlar (varsa en üstte)
+        self.fav_item.setData(0, Qt.ItemDataRole.UserRole, ("mod", "_fav"))
+        self.fav_item.setFont(0, bold)
+        self.fav_item.setFlags(self.fav_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+        self.fav_item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.tree.addTopLevelItem(self.fav_item)
+        closed = set(prefs.get("tree_closed") or [])
         for mid, name in calc.MODULES:
-            mi = QTreeWidgetItem([tr(name), str(len(calc.in_module(mid)))])
+            items = calc.in_module(mid)
+            if not items:                                  # boş modül gösterilmez
+                continue
+            mi = QTreeWidgetItem([tr(name), str(len(items))])
             mi.setData(0, Qt.ItemDataRole.UserRole, ("mod", mid))
             mi.setFont(0, bold)
             mi.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             mi.setFlags(mi.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             self.tree.addTopLevelItem(mi)
-            for c in calc.in_module(mid):
+            self.mod_items[mid] = mi
+            for c in items:
                 ci = QTreeWidgetItem([tr(c.name), code(c)])
                 ci.setData(0, Qt.ItemDataRole.UserRole, ("calc", c.id))
                 ci.setToolTip(0, tr(c.name))
@@ -879,17 +1028,77 @@ class MainWindow(QMainWindow):
                     pi.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                     ci.addChild(pi)
                     self.part_items[(c.id, key)] = pi
-            mi.setExpanded(True)
+            mi.setExpanded(mid not in closed)
         self.tree.itemClicked.connect(self.on_tree)
         lay.addWidget(self.tree, 1)
         lay.addWidget(_divider())
         foot = QHBoxLayout()
         foot.setContentsMargins(14, 7, 14, 7)
-        foot.addWidget(_label(t("n_calcs", n=len(calc.CALCS)), "Faint"))
+        self.side_n = _label("", "Faint")
+        foot.addWidget(self.side_n)
         foot.addStretch(1)
-        foot.addWidget(_label(f"{len(calc.MODULES)} {t('n_courses')}", "Faint"))
+        self.side_m = _label("", "Faint")
+        foot.addWidget(self.side_m)
         lay.addLayout(foot)
         return self.side
+
+    def _fill_favs(self):
+        """Sık kullanılanlar grubu: geçerli bölümdeki favoriler; yoksa grup gizli."""
+        it = self.fav_item
+        it.takeChildren()
+        sec = self.sec if self.sec in ("mech", "elec") else "mech"
+        favs = [cid for cid in (prefs.get("favorites") or [])
+                if cid in calc.BY_ID and calc.section_of(calc.BY_ID[cid].module) == sec]
+        for cid in favs:
+            c = calc.BY_ID[cid]
+            ci = QTreeWidgetItem([tr(c.name), code(c)])
+            ci.setData(0, Qt.ItemDataRole.UserRole, ("calc", cid))
+            ci.setToolTip(0, tr(c.name))
+            ci.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            it.addChild(ci)
+        it.setText(1, str(len(favs)) if favs else "")
+        it.setHidden(not favs)
+        it.setExpanded("_fav" not in set(prefs.get("tree_closed") or []))
+
+    def toggle_favorite(self, cid):
+        favs = [x for x in (prefs.get("favorites") or []) if x in calc.BY_ID]
+        if cid in favs:
+            favs.remove(cid)
+        else:
+            favs.append(cid)
+        prefs.set("favorites", favs)
+        self._fill_favs()
+        self.filter_tree(self.search.text())
+
+    def _tree_menu(self, pos):
+        item = self.tree.itemAt(pos)
+        data = item.data(0, Qt.ItemDataRole.UserRole) if item else None
+        m = QMenu(self.tree)
+        m.setObjectName("Menu")
+        if data and data[0] in ("calc", "part"):
+            cid = data[1]
+            m.addAction(t("open"), lambda: self.show_calc(cid))
+            fav = cid in (prefs.get("favorites") or [])
+            m.addAction(t("fav_remove" if fav else "fav_add"), lambda: self.toggle_favorite(cid))
+        else:
+            m.addAction(t("expand_all"), lambda: self._expand_modules(True))
+            m.addAction(t("collapse_all"), lambda: self._expand_modules(False))
+        m.exec(self.tree.viewport().mapToGlobal(pos))
+
+    def _expand_modules(self, on):
+        for mid, mi in list(self.mod_items.items()) + [("_fav", self.fav_item)]:
+            if not mi.isHidden():
+                mi.setExpanded(on)
+        self._save_tree_state()
+
+    def _save_tree_state(self):
+        closed = {mid for mid, mi in self.mod_items.items() if not mi.isExpanded()}
+        if not self.fav_item.isExpanded():
+            closed.add("_fav")
+        old = set(prefs.get("tree_closed") or [])
+        # gizli (öbür bölümdeki) modüllerin durumu korunur
+        keep = {m for m in old if m in self.mod_items and self.mod_items[m].isHidden()}
+        prefs.set("tree_closed", sorted((closed - {m for m, mi in self.mod_items.items() if mi.isHidden()}) | keep))
 
     def _center(self):
         box = QFrame()
@@ -907,6 +1116,8 @@ class MainWindow(QMainWindow):
         self.canvas = Canvas()
         self.canvas.picked.connect(self.select)
         self.canvas.zoomed.connect(self._zoom_shown)
+        self.canvas.menu_req.connect(lambda pos: self._view_menu(pos, False))
+        self.viewer.menu_req.connect(lambda pos: self._view_menu(pos, True))
         self.views.addWidget(self.viewer)
         self.views.addWidget(self.canvas)
         lay.addWidget(self.views, 1)
@@ -925,7 +1136,8 @@ class MainWindow(QMainWindow):
         self.exslider = QSlider(Qt.Orientation.Horizontal)
         self.exslider.setObjectName("Zoom")
         self.exslider.setRange(0, 100)
-        self.exslider.setFixedWidth(150)
+        self.exslider.setMinimumWidth(60)
+        self.exslider.setMaximumWidth(150)
         self.exlabel = _label("0%", "Small")
         self.exlabel.setFixedWidth(36)
         self.exslider.valueChanged.connect(self._explode)
@@ -936,6 +1148,9 @@ class MainWindow(QMainWindow):
         self.vcombo.setObjectName("ViewCombo")
         for k in ("iso", "front", "top", "side"):
             self.vcombo.addItem(t(f"v_{k}"), k)
+        self.vcombo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.vcombo.ensurePolished()
+        self.vcombo.setMinimumWidth(self.vcombo.sizeHint().width())
         self.vcombo.activated.connect(lambda i: self.viewer.set_view(self.vcombo.itemData(i)))
         el.addWidget(self.vcombo)
         bl.addWidget(self.ex_box)
@@ -949,7 +1164,8 @@ class MainWindow(QMainWindow):
         self.zslider.setObjectName("Zoom")
         self.zslider.setRange(40, 600)
         self.zslider.setValue(100)
-        self.zslider.setFixedWidth(160)
+        self.zslider.setMinimumWidth(60)
+        self.zslider.setMaximumWidth(160)
         self.zslider.valueChanged.connect(lambda v: self.canvas.set_zoom(v / 100) if abs(v / 100 - self.canvas.zoom) > 0.004 else None)
         zl.addWidget(self.zslider)
         bl.addWidget(self.zbox)
@@ -957,7 +1173,8 @@ class MainWindow(QMainWindow):
         self.zlabel.setFixedWidth(44)
         bl.addWidget(self.zlabel)
         bl.addSpacing(10)
-        self.hint = _label(t("hint"), "Faint")
+        self.hint = ElideLabel(t("hint"))
+        self.hint.setObjectName("Faint")
         self.hint.setMinimumWidth(0)
         self.hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         bl.addWidget(self.hint, 1)
@@ -976,17 +1193,39 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(14, 4, 14, 4)
         lay.setSpacing(18)
         self.st_left = _label("", "Faint")
-        lay.addWidget(self.st_left)
-        lay.addStretch(1)
+        self.st_left.setMinimumWidth(0)
+        self.st_left.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        lay.addWidget(self.st_left, 3)
         self.st_sel = _label("", "Faint")
-        lay.addWidget(self.st_sel)
-        lay.addWidget(_label(t("si"), "Faint"))
+        self.st_sel.setMinimumWidth(0)
+        self.st_sel.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.st_sel.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        lay.addWidget(self.st_sel, 2)
+        self.st_hint = _label(t("st_hint"), "Faint")
+        self.st_hint.setToolTip(t("m_shortcuts"))
+        lay.addWidget(self.st_hint)
         lay.addWidget(_label(f"temir kapıg {__version__}", "Faint"))
         return bar
 
     # -- hesap / seçim
-    def show_calc(self, cid, push=True):
+    def _last_of(self, sec):
+        """Bölümde son açılan hesap; yoksa bölümün ilk hesabı."""
+        cid = (prefs.get("sec_last") or {}).get(sec)
+        if sec == "mech" and cid is None:
+            cid = prefs.get("last_calc")
+        if cid in calc.BY_ID and calc.section_of(calc.BY_ID[cid].module) == sec:
+            return cid
+        if sec == "mech" and "spur_pair" in calc.BY_ID:
+            return "spur_pair"
+        mods = calc.modules_in(sec)
+        return calc.in_module(mods[0][0])[0].id if mods else "spur_pair"
+
+    def show_calc(self, cid, push=True, switch=True):
+        """Hesabı açar. switch: hesap başka bölümdeyse o bölüme geçilir (tema yenilemesinde False)."""
         c = calc.BY_ID[cid]
+        sec = calc.section_of(c.module)
+        if switch and self.sec != sec:
+            self._apply_section(sec)
         if push:
             if self.cur is not None and self.cur.id == cid:
                 return
@@ -994,6 +1233,9 @@ class MainWindow(QMainWindow):
             self.hist_i = len(self.hist) - 1
         self.cur, self.sel = c, None
         prefs.set("last_calc", cid)
+        last = dict(prefs.get("sec_last") or {})
+        last[sec] = cid
+        prefs.set("sec_last", last)
         saved = (prefs.get("inputs") or {}).get(cid) or {}
         self.values = c.defaults()
         for k in self.values:
@@ -1007,16 +1249,21 @@ class MainWindow(QMainWindow):
         self.canvas.sel = None
         self._calc_changed = True
         it = self.tree_items[cid]
-        self.tree.collapseAll()
-        for i in range(self.tree.topLevelItemCount()):
-            self.tree.topLevelItem(i).setExpanded(True)
+        for ci in self.tree_items.values():               # yalnız açık hesabın parçaları görünsün
+            if ci is not it and ci.isExpanded():
+                ci.setExpanded(False)
+        mi = self.mod_items.get(c.module)
+        if mi is not None and not mi.isExpanded():
+            mi.setExpanded(True)
+            self._save_tree_state()
         it.setExpanded(True)
         self.tree.setCurrentItem(it)
         mod = dict(calc.MODULES)[c.module]
-        self.st_left.setText(f"{tr(mod)}  ›  {tr(c.name)}  ·  {code(c)}")
+        self.st_left.setText(f"{t('sec_' + sec)}  ›  {tr(mod)}  ›  {tr(c.name)}  ·  {code(c)}")
         self.btn_back.setEnabled(self.hist_i > 0)
         self.btn_fwd.setEnabled(self.hist_i < len(self.hist) - 1)
         self.mode_btns["2d"].setEnabled(cid in diagrams.DIAGRAMS)
+        self.mode_btns["3d"].setEnabled(scene3d.has(cid))
         self.set_mode(prefs.get("mode", "3d") if prefs.get("mode") in ("3d", "2d") else "3d", save=False)
         self.recompute()
         self._apply_pin()
@@ -1027,7 +1274,8 @@ class MainWindow(QMainWindow):
         """Testler için: açık hesabın inceleme paneli."""
         return self.inspector
 
-    def recompute(self):
+    def recompute(self, scene_now=True):
+        """Sonuçlar, uygunluk, 2B çizim ve ağaçtaki değerler hemen; 3B sahne yazarken kısa gecikmeyle (scene_now=False)."""
         c = self.cur
         try:
             self.result, self.error = c.run(self.values), None
@@ -1038,9 +1286,10 @@ class MainWindow(QMainWindow):
         self.notes = checks.run(c, self.values, self.result) if not self.error else []
         self.inspector.show_result(self.result, self.error, self.notes)
         self.canvas.set_data(c, dict(self.values), self.result, self.error)
-        self.viewer.set_scene(scene3d.build(c, dict(self.values), self.result, is_tr()),
-                              calc_changed=getattr(self, "_calc_changed", True))
-        self._calc_changed = False
+        if scene_now:
+            self._build_scene()
+        else:
+            self._scene_timer.start()
         units = {o.key: o.unit for o in c.outputs}
         units.update({i.key: i.unit for i in c.inputs})
         for key in diagrams.keys(c.id):
@@ -1049,6 +1298,15 @@ class MainWindow(QMainWindow):
             it = self.part_items[(c.id, key)]
             it.setText(1, txt if len(txt) <= 14 else txt[:13].rstrip() + "…")   # uzun metin adı sıkıştırmasın
             it.setToolTip(1, txt)
+
+    def _build_scene(self):
+        self._scene_timer.stop()
+        c = self.cur
+        if c is None:
+            return
+        S = scene3d.build(c, dict(self.values), self.result, is_tr()) if scene3d.has(c.id) else None
+        self.viewer.set_scene(S, calc_changed=getattr(self, "_calc_changed", True))
+        self._calc_changed = False
 
     def on_value(self, key, val):
         old = self.values.get(key)
@@ -1068,7 +1326,7 @@ class MainWindow(QMainWindow):
         allv = dict(prefs.get("inputs") or {})
         allv[self.cur.id] = dict(self.values)
         prefs.set("inputs", allv)
-        self.recompute()
+        self.recompute(scene_now=False)
 
     def select(self, key):
         self.sel = key
@@ -1087,6 +1345,7 @@ class MainWindow(QMainWindow):
             return
         if data[0] == "mod":
             item.setExpanded(not item.isExpanded())
+            self._save_tree_state()
         elif data[0] == "calc":
             self.show_calc(data[1])
         elif data[0] == "part":
@@ -1112,8 +1371,8 @@ class MainWindow(QMainWindow):
             lines.append(f"{tr(i.name)}  {i.sym + ' = ' if i.sym else ''}{val}".rstrip())
         lines.append("")
         for o in c.outputs:
-            v = fmt(self.result.get(o.key), is_tr()) if self.result else "—"
-            lines.append(f"{tr(o.name)}  {o.sym + ' = ' if o.sym else ''}{v} {o.unit}".rstrip())
+            v = c.show(o.key, self.result.get(o.key), is_tr()) if self.result else "—"
+            lines.append(f"{tr(o.name)}  {o.sym + ' = ' if o.sym else ''}{v}".rstrip())
         QGuiApplication.clipboard().setText("\n".join(lines))
         b = self.inspector.btn_copy
         b.setText(t("copied"))
@@ -1135,7 +1394,9 @@ class MainWindow(QMainWindow):
     def set_mode(self, mode, save=True):
         if save:
             prefs.set("mode", mode)
-        if self.cur is not None and self.cur.id not in diagrams.DIAGRAMS:
+        if self.cur is not None and not scene3d.has(self.cur.id):
+            mode = "2d"                                   # yalnız 2B çizimi olan hesap (elektrik / elektronik)
+        elif self.cur is not None and self.cur.id not in diagrams.DIAGRAMS:
             mode = "3d"                                   # yalnız 3B'si olan hesap (dişliler)
         is3d = mode == "3d"
         self.views.setCurrentIndex(0 if is3d else 1)
@@ -1163,55 +1424,105 @@ class MainWindow(QMainWindow):
         prefs.set("sidebar", on)
 
     def filter_tree(self, text):
-        q = text.strip().casefold()
-        for i in range(self.tree.topLevelItemCount()):
-            mi = self.tree.topLevelItem(i)
-            mod_hit = q in mi.text(0).casefold()
+        """Ağaç süzgeci: Türkçe harf duyarsız (ı/i, ş/s, ğ/g, ç/c, ö/o, ü/u); hesap adı, kodu, parça adları."""
+        toks = fold(text).split()
+        sec = self.sec if self.sec in ("mech", "elec") else "mech"
+
+        def hit(*texts):
+            hay = fold(" ".join(texts))
+            return all(tk in hay for tk in toks)
+        for mid, mi in self.mod_items.items():
+            in_sec = calc.section_of(mid) == sec
+            mod_hit = bool(toks) and hit(mi.text(0))
             any_vis = False
             for j in range(mi.childCount()):
                 ci = mi.child(j)
-                hit = not q or mod_hit or q in ci.text(0).casefold() or q in ci.text(1).casefold() or any(
-                    q in ci.child(k).text(0).casefold() for k in range(ci.childCount()))
-                ci.setHidden(not hit)
-                any_vis |= hit
-            mi.setHidden(not any_vis)
+                parts = [ci.child(k).text(0) for k in range(ci.childCount())]
+                vis = not toks or mod_hit or hit(ci.text(0), ci.text(1), ci.text(1).replace("-", ""), *parts)
+                ci.setHidden(not vis)
+                any_vis |= vis
+            mi.setHidden(not (in_sec and any_vis))
+            if toks and any_vis and in_sec:
+                mi.setExpanded(True)
+        fav_any = False
+        for j in range(self.fav_item.childCount()):
+            ci = self.fav_item.child(j)
+            vis = not toks or hit(ci.text(0), ci.text(1))
+            ci.setHidden(not vis)
+            fav_any |= vis
+        self.fav_item.setHidden(not fav_any)
+        if not toks:
+            closed = set(prefs.get("tree_closed") or [])
+            for mid, mi in self.mod_items.items():
+                mi.setExpanded(mid not in closed or (self.cur is not None and self.cur.module == mid))
 
     def set_section(self, sec, save=True):
-        """Makine hesapları ya da Elektrik Elektronik (devre aracı)."""
-        sec = sec if sec in ("mech", "elec") else "mech"
-        mech = sec == "mech"
-        self.pages.setCurrentIndex(0 if mech else 1)
+        """Bölüm düğmesi / Ctrl+1-3: Makine, Elektrik Elektronik (aynı çalışma alanı, kendi modülleri) ya da Devre
+        (web devre simülatörü). Hesap bölümüne geçince o bölümde son açılan hesap gelir."""
+        sec = sec if sec in SECTIONS else "mech"
+        self._apply_section(sec, save)
+        if sec != "circuit" and (self.cur is None or calc.section_of(self.cur.module) != sec):
+            self.show_calc(self._last_of(sec))
+
+    def _apply_section(self, sec, save=True):
+        """Görünürlük: sayfa, araç çubuğunun hesap kısmı, ağaçtaki modüller, kısayollar."""
+        self.sec = sec
+        work = sec != "circuit"
+        self.pages.setCurrentIndex(0 if work else 1)
         self.sec_btns[sec].setChecked(True)
         for i in range(self._tb_from, self._tb_lay.count()):
             w = self._tb_lay.itemAt(i).widget()
             if w is not None:
-                w.setVisible(mech)
+                w.setVisible(work)
         for w in (self.st_left, self.st_sel):
-            w.setVisible(mech)
+            w.setVisible(work)
+        if work:
+            self._fill_favs()
+            self.filter_tree(self.search.text())
+            mods = calc.modules_in(sec)
+            self.side_n.setText(t("n_calcs", n=sum(len(calc.in_module(m)) for m, _ in mods)))
+            self.side_m.setText(f"{len(mods)} {t('n_courses')}")
+        for sid, scs in getattr(self, "_shortcuts", {}).items():
+            scope = shortcuts.by_id()[sid][3]
+            for sc in scs:
+                sc.setEnabled(work or scope == "app")
         if save:
             prefs.set("section", sec)
         self._fit_toolbar()
 
     # -- dosya (.tmrkpg)
     def _fill_file_menu(self):
+        """Dosya menüsü. Kısayollar yalnız yazı olarak (asıl kısayol pencerede: QShortcut, belirsizlik olmasın)."""
         m = self.file_menu
         m.clear()
-        for key, fn, sc in (("f_new", self.new_file, QKeySequence.StandardKey.New),
-                            ("f_open", self.open_file, QKeySequence.StandardKey.Open),
-                            ("f_save", self.save_file, QKeySequence.StandardKey.Save),
-                            ("f_save_as", self.save_as, QKeySequence.StandardKey.SaveAs)):
-            a = m.addAction(t(key), lambda f=fn: f())
-            a.setShortcut(QKeySequence(sc))
+
+        def add(text, fn, sid=None, menu=m):
+            keys = shortcuts.keys_of(sid) if sid else ()
+            label = text.replace("&", "&&") + ("\t" + shortcuts.native(keys[0]) if keys else "")
+            return menu.addAction(label, lambda f=fn: f())
+        add(t("f_new"), self.new_file, "new")
+        add(t("f_open"), self.open_file, "open")
+        add(t("f_save"), self.save_file, "save")
+        add(t("f_save_as"), self.save_as, "save_as")
         recent = [p for p in (prefs.get("recent") or []) if os.path.isfile(p)]
         if recent:
-            m.addSeparator()
             sub = m.addMenu(t("f_recent"))
             sub.setObjectName("Menu")
             for path in recent[:8]:
-                sub.addAction(os.path.basename(path), lambda p=path: self.open_file(p)).setToolTip(path)
+                sub.addAction(os.path.basename(path).replace("&", "&&"), lambda p=path: self.open_file(p)).setToolTip(path)
         m.addSeparator()
-        a = m.addAction(t("report"), self.export_pdf)
-        a.setShortcut(QKeySequence(QKeySequence.StandardKey.Print))
+        work = self.sec != "circuit"
+        add(t("report"), self.export_pdf, "report").setEnabled(work)
+        if self.available("project_report"):
+            add(t("m_project_report"), self.export_project_report, "project_report").setEnabled(work)
+        if self.available("csv"):
+            add(t("m_csv"), self.export_csv).setEnabled(work)
+        if self.available("verify"):
+            m.addSeparator()
+            add(t("m_verify"), self.open_verify, "verify")
+        m.addSeparator()
+        add(t("m_palette"), self.open_palette, "palette")
+        add(t("m_shortcuts"), self.show_shortcuts, "help")
 
     def _title(self):
         name = project.title(self.file)
@@ -1347,34 +1658,310 @@ class MainWindow(QMainWindow):
         b = self.inspector.btn_pin
         b.setChecked(bool(pin))
         b.setText("\uE77A" if pin else "\uE718")
-        b.setToolTip(t("unpin" if pin else "pin"))
+        b.setToolTip(_tip(t("unpin" if pin else "pin"), "pin"))
         self.inspector.set_ref(ref)
 
     def export_pdf(self):
+        if self.sec == "circuit":
+            return
         from . import report
+        report.export(self)
+
+    # -- rapor, doğrulama (başka modüller: yoksa / yarımsa menü öğesi gizlenir, pencere kırılmaz)
+    def available(self, what):
+        """İsteğe bağlı özellik var mı: project_report, csv, verify, procedures."""
+        try:
+            if what == "project_report":
+                import inspect
+                from . import report
+                return "project" in inspect.signature(report.export).parameters
+            if what == "csv":
+                from . import report
+                return callable(getattr(report, "export_csv", None)) or callable(getattr(report, "write_csv", None))
+            if what in ("verify", "procedures"):
+                from . import verify
+                return callable(getattr(verify, "open_dialog", None))
+        except Exception:                                 # noqa: BLE001  (yarım modül)
+            return False
+        return True
+
+    def export_project_report(self):
+        if self.sec == "circuit" or not self.available("project_report"):
+            return
+        from . import report
+        report.export(self, project=True)
+
+    def export_csv(self):
+        if self.sec == "circuit" or not self.available("csv"):
+            return
+        from . import report
+        if callable(getattr(report, "export_csv", None)):
+            report.export_csv(self)
+            return
         base = project.title(self.file) or tr(self.cur.name)
-        path, _ = QFileDialog.getSaveFileName(self, t("report"), os.path.join(self._dialog_dir(), base + ".pdf"),
-                                              "PDF (*.pdf)")
+        path, _ = QFileDialog.getSaveFileName(self, t("m_csv"), os.path.join(self._dialog_dir(), base + ".csv"),
+                                              "CSV (*.csv)")
         if not path:
             return
         try:
-            report.write_pdf(path, self)
+            report.write_csv(path, self)
         except OSError as e:
             QMessageBox.warning(self, "temir kapıg", t("f_write_err", err=e.strerror or str(e)))
             return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        self.inspector.toast(t("saved_x", x=os.path.basename(path)))
+
+    def open_verify(self, page="cases"):
+        if not self.available("verify"):
+            return
+        from . import verify
+        verify.open_dialog(self, page=page)
+
+    # -- kısayollar, komut paleti
+    def _handlers(self):
+        return {
+            "palette": self.open_palette, "help": self.show_shortcuts, "fullscreen": self.toggle_fullscreen,
+            "sec_mech": lambda: self.set_section("mech"), "sec_elec": lambda: self.set_section("elec"),
+            "sec_circuit": lambda: self.set_section("circuit"),
+            "back": lambda: self.go(-1), "forward": lambda: self.go(1), "search": self.focus_search,
+            "sidebar": self.toggle_sidebar, "new": self.new_file, "open": lambda: self.open_file(),
+            "save": self.save_file, "save_as": self.save_as, "report": self.export_pdf,
+            "project_report": self.export_project_report, "verify": self.open_verify,
+            "focus_input": self.focus_input, "copy_results": self.copy, "pin": self.toggle_pin,
+            "undo": self.undo, "redo": self.redo, "toggle_mode": self.toggle_mode,
+            "fit": self.view_fit, "zoom_in": lambda: self.view_zoom(1.15), "zoom_out": lambda: self.view_zoom(1 / 1.15),
+        }
+
+    def _install_shortcuts(self):
+        """Tek tablodan (shortcuts.SHORTCUTS) QShortcut'lar. Esc keyPressEvent'te (odaklı alana göre)."""
+        self._shortcuts = {}
+        h = self._handlers()
+        for sid, keys, _grp, scope, _name, _pal in shortcuts.SHORTCUTS:
+            if scope == "none" or sid not in h:
+                continue
+            lst = []
+            for k in keys:
+                sc = QShortcut(QKeySequence(k), self)
+                sc.setContext(Qt.ShortcutContext.WindowShortcut)
+                sc.activated.connect(h[sid])
+                lst.append(sc)
+            self._shortcuts[sid] = lst
+        self._apply_section(self.sec, save=False)
+
+    def _calc_page(self):
+        return self.sec != "circuit" and self.cur is not None
+
+    def focus_search(self):
+        if not self._calc_page():
+            return
+        if not self.side.isVisible():
+            self.toggle_sidebar()
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def focus_input(self):
+        if self._calc_page():
+            self.inspector.focus_first()
+
+    def toggle_fullscreen(self):
+        if self.isFullScreen():
+            if getattr(self, "_was_max", False):
+                self.showMaximized()
+            else:
+                self.showNormal()
+        else:
+            self._was_max = self.isMaximized()
+            self.showFullScreen()
+
+    def toggle_mode(self):
+        if not self._calc_page():
+            return
+        cid = self.cur.id
+        if cid in diagrams.DIAGRAMS and scene3d.has(cid):
+            self.set_mode("2d" if self.views.currentIndex() == 0 else "3d")
+
+    def view_fit(self):
+        if not self._calc_page():
+            return
+        if self.views.currentIndex() == 0:
+            self.viewer.fit()
+        else:
+            self.canvas.fit()
+
+    def view_zoom(self, k):
+        if not self._calc_page():
+            return
+        if self.views.currentIndex() == 0:
+            self.viewer.zoom_by(k)
+        else:
+            self.canvas.set_zoom(self.canvas.zoom * k)
+
+    def show_shortcuts(self):
+        dlg = shortcuts.ShortcutsDialog(self, available=self._sc_available)
+        dlg.exec()
+
+    def _sc_available(self, sid):
+        if sid == "verify":
+            return self.available("verify")
+        if sid == "project_report":
+            return self.available("project_report")
+        return True
+
+    def toggle_theme(self):
+        dark = theme.is_dark()
+        prefs.set("theme", prefs.get("light_variant", "white") if dark else prefs.get("dark_variant", "amoled"))
+        self._restyle_all()
+
+    def toggle_language(self):
+        prefs.set("language", "en" if is_tr() else "tr")
+        self._restyle_all()
+
+    def _restyle_all(self):
+        if theme.manager.window is self:
+            theme.manager.apply()
+            return
+        app = QApplication.instance()
+        if app:
+            app.setStyleSheet(theme.stylesheet())
+        self.restyle()
+
+    def palette_entries(self):
+        """Komut paleti girdileri: eylemler (kısayol tablosundan), hesaplar, numaralı parçalar."""
+        from .palette_cmd import Entry
+        out = []
+        h = self._handlers()
+        sec_names = {s: t("sec_" + s) for s in SECTIONS}
+        for sid, keys, _grp, scope, name, pal in shortcuts.SHORTCUTS:
+            if not pal or sid not in h or not self._sc_available(sid):
+                continue
+            if scope == "calc" and self.sec == "circuit":
+                continue
+            out.append(Entry(f"act:{sid}", "action", tr(name), hint=shortcuts.native(keys[0]) if keys else "",
+                             run=h[sid], glyph="\ue76c"))
+        extra = [("theme", t("theme_light" if theme.is_dark() else "theme_dark"), self.toggle_theme, "tema theme"),
+                 ("lang", t("lang_to_en" if is_tr() else "lang_to_tr"), self.toggle_language, "dil language"),
+                 ("csv", t("m_csv"), self.export_csv, "csv"),
+                 ("procedures", t("m_procedures"), lambda: self.open_verify("procedures"), "test prosedur"),
+                 ("go_3d", t("go_3d"), lambda: self.set_mode("3d"), "3d 3b"),
+                 ("go_2d", t("go_2d"), lambda: self.set_mode("2d"), "2d 2b cizim drawing"),
+                 ("reset", t("reset_inputs"), self.reset, "sifirla reset varsayilan")]
+        for aid, title, fn, words in extra:
+            if aid in ("csv", "procedures") and not self.available(aid):
+                continue
+            if aid in ("csv", "go_3d", "go_2d", "reset") and not self._calc_page():
+                continue
+            if aid == "go_3d" and not scene3d.has(self.cur.id):
+                continue
+            if aid == "go_2d" and self.cur.id not in diagrams.DIAGRAMS:
+                continue
+            out.append(Entry(f"act:{aid}", "action", title, run=fn, words=words, glyph="\ue76c"))
+        mods = dict(calc.MODULES)
+        for c in calc.CALCS:
+            sec = calc.section_of(c.module)
+            mod = mods.get(c.module, ("", ""))
+            words = [c.name[-1], mod[-1], c.id, code(c).replace("-", ""), sec_names[sec]]
+            for x in c.inputs + c.outputs:
+                words += [x.sym, x.sym.replace("_", ""), *x.name] if x.sym else [*x.name]
+            out.append(Entry(f"calc:{c.id}", "calc", tr(c.name), sub=tr(mod), hint=code(c),
+                             run=lambda cid=c.id: self.show_calc(cid), words=" ".join(words), glyph="\ue8ef"))
+            for n, key in enumerate(diagrams.keys(c.id), 1):
+                d = _defn(c, key)
+                pn = c.part_name(key) or (d.name if d else (key, key))
+                num = CIRCLED[n - 1] if n <= len(CIRCLED) else str(n)
+                out.append(Entry(f"part:{c.id}:{key}", "part", tr(pn), sub=tr(c.name), hint=num,
+                                 run=lambda cid=c.id, k=key: self._open_part(cid, k),
+                                 words=" ".join([*pn, key, d.sym if d else "", t("part")]), glyph="\ue7c3"))
+        return out
+
+    def _open_part(self, cid, key):
+        if self.cur is None or self.cur.id != cid:
+            self.show_calc(cid)
+        self.select(key)
+
+    def open_palette(self):
+        from .palette_cmd import CommandPalette
+        old = getattr(self, "_palette", None)
+        if old is not None:
+            try:
+                old.close()
+            except RuntimeError:
+                pass
+        self._palette = CommandPalette(self, self.palette_entries(), t("pal_hint"))
+        self._palette.popup()
+
+    # -- görünüm menüsü (sağ tık), görüntüyü kopyala / kaydet
+    def view_image(self, is3d=None):
+        is3d = self.views.currentIndex() == 0 if is3d is None else is3d
+        if is3d:
+            try:
+                return self.viewer.gl.image(2)
+            except Exception:                             # noqa: BLE001
+                return None
+        return self.canvas.grab().toImage()
+
+    def _view_menu(self, pos, is3d):
+        m = QMenu(self)
+        m.setObjectName("Menu")
+        keys = shortcuts.keys_of("fit")
+        m.addAction(t("fit") + f"\t{shortcuts.native(keys[0])}", self.view_fit)
+        if is3d:
+            sub = m.addMenu(t("view_dir"))
+            sub.setObjectName("Menu")
+            for k in ("iso", "front", "top", "side"):
+                sub.addAction(t(f"v_{k}"), lambda k=k: self.viewer.set_view(k))
+        m.addSeparator()
+        m.addAction(t("copy_image"), lambda: self.copy_view_image(is3d))
+        m.addAction(t("save_png"), lambda: self.save_view_image(is3d))
+        m.exec(pos)
+
+    def copy_view_image(self, is3d=None):
+        img = self.view_image(is3d)
+        if img is None or img.isNull():
+            return
+        QGuiApplication.clipboard().setImage(img)
+        self.inspector.toast(t("image_copied"))
+
+    def save_view_image(self, is3d=None):
+        img = self.view_image(is3d)
+        if img is None or img.isNull():
+            return
+        is3d = self.views.currentIndex() == 0 if is3d is None else is3d
+        base = f"{project.title(self.file) or tr(self.cur.name)} - {t('mode_3d' if is3d else 'mode_2d')}"
+        path, _ = QFileDialog.getSaveFileName(self, t("save_png"), os.path.join(self._dialog_dir(), base + ".png"),
+                                              "PNG (*.png)")
+        if path and not img.save(path, "PNG"):
+            QMessageBox.warning(self, "temir kapıg", t("f_write_err", err=path))
+
+    def load_inputs(self, cid, values):
+        """Hesabı verilen girdilerle açar (verilmeyenler varsayılan): doğrulama örnekleri, komutlar."""
+        c = calc.BY_ID[cid]
+        v = c.defaults()
+        v.update({k: float(x) for k, x in (values or {}).items() if k in v})
+        inp = dict(prefs.get("inputs") or {})
+        inp[cid] = v
+        prefs.set("inputs", inp)
+        same = self.cur is not None and self.cur.id == cid
+        if same:
+            self.show_calc(cid, push=False)
+        else:
+            self.show_calc(cid)
+        self._mark_dirty()
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key.Key_Escape:
-            self.select(None)
-        elif e.key() == Qt.Key.Key_F and e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.search.setFocus()
-            self.search.selectAll()
-        else:
-            super().keyPressEvent(e)
+            fw = QApplication.focusWidget()
+            if fw is self.search and self.search.text():
+                self.search.clear()
+            elif self.sel is not None and self._calc_page():
+                self.select(None)
+            elif self.isFullScreen():
+                self.toggle_fullscreen()
+            elif fw is not None and (fw is self.search or isinstance(fw.parent(), NumBox)):
+                fw.clearFocus()
+            return
+        super().keyPressEvent(e)
 
     def restyle(self):
-        """Tema değişti (tamga'dan): yeniden kur, açık hesabı ve seçimi koru."""
+        """Tema / dil değişti: yeniden kur, açık hesabı, bölümü ve seçimi koru."""
         cid, sel, sizes = self.cur.id if self.cur else "spur_pair", self.sel, self.split.sizes()
         self.cur = None
         ex = self.exslider.value()
@@ -1382,7 +1969,7 @@ class MainWindow(QMainWindow):
         self.build()
         self.exslider.setValue(ex)
         self.split.setSizes(sizes)
-        self.show_calc(cid, push=False)
+        self.show_calc(cid, push=False, switch=False)
         if sel:
             self.select(sel)
         self.electro.restyle()
@@ -1399,7 +1986,7 @@ class MainWindow(QMainWindow):
         if not self._ask_save():
             e.ignore()
             return
-        g = self.geometry()
+        g = self.normalGeometry() if (self.isFullScreen() or self.isMaximized()) else self.geometry()
         prefs.set("window_geometry", [g.x(), g.y(), g.width(), g.height()])
         self.electro.shutdown()
         super().closeEvent(e)

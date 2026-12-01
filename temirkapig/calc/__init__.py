@@ -1,14 +1,22 @@
-"""Dersler (modüller) ve hesap kataloğu. Yeni hesap: ilgili ders dosyasına Calc ekle, CALCS listesine gir."""
-from . import bolts, charts, cycles, drives, dynamics, elements, fluids, gears, heat, materials, mechanisms, shafts, strength, thermo, turbo
-from .base import Calc, CalcError, In, Out, fmt  # noqa: F401
+"""Dersler (modüller) ve hesap kataloğu. Yeni hesap: ilgili ders dosyasına Calc ekle, CALCS listesine gir.
 
-# kimlik, (Türkçe, English); sıra = sekme sırası
+Modül dosyası isteğe bağlı CASES (doğrulama örnekleri), CHECKS (uygunluk denetimleri) ve GROUPS (form bölümleri)
+tutabilir; burada ortak checks.CHECKS / groups.GROUPS sözlüklerine eklenir."""
+from . import (bolts, cases, charts, cycles, drives, dynamics, electronics, elements, emach, fluidpower, fluids, gears,
+               heat, manuf, materials, mechanisms, power, shafts, strength, thermo, turbo, welds)
+from . import checks as _checks
+from . import groups as _groups
+from .base import Calc, CalcError, Case, In, Out, fmt  # noqa: F401
+
+# kimlik, (Türkçe, English); sıra = ağaç sırası
 MODULES = [
     ("thermo", ("Termodinamik", "Thermodynamics")),
     ("fluids", ("Akışkanlar mekaniği", "Fluid mechanics")),
     ("turbo", ("Pompa ve türbinler", "Pumps and turbines")),
+    ("fluidpower", ("Hidrolik ve pnömatik", "Hydraulics and pneumatics")),
     ("gears", ("Dişliler", "Gears")),
     ("bolts", ("Cıvata bağlantıları", "Bolted joints")),
+    ("welds", ("Kaynaklı bağlantılar", "Welded joints")),
     ("shafts", ("Mil ve rulmanlar", "Shafts and bearings")),
     ("drives", ("Kayış ve zincir", "Belts and chains")),
     ("elem", ("Makine elemanları", "Machine elements")),
@@ -16,13 +24,34 @@ MODULES = [
     ("dynamics", ("Makine dinamiği", "Machine dynamics")),
     ("strength", ("Mukavemet", "Strength of materials")),
     ("heat", ("Isı transferi", "Heat transfer")),
+    ("manuf", ("İmalat", "Manufacturing")),
     ("charts", ("Diyagramlar", "Charts")),
     ("mat", ("Malzemeler", "Materials")),
+    ("power", ("Elektrik tesisatı ve güç", "Power systems")),
+    ("emach", ("Elektrik makineleri", "Electrical machines")),
+    ("electronics", ("Elektronik devreler", "Electronic circuits")),
 ]
+# bölüm: "mech" (Makine) ya da "elec" (Elektrik Elektronik); listede olmayan modül "mech"
+SECTION = {"power": "elec", "emach": "elec", "electronics": "elec"}
 
-CALCS = thermo.CALCS + cycles.CALCS + fluids.CALCS + turbo.CALCS + gears.CALCS + bolts.CALCS + shafts.CALCS + drives.CALCS + elements.CALCS + mechanisms.CALCS + dynamics.CALCS + strength.CALCS + heat.CALCS + charts.CALCS + materials.CALCS
+_MODS = (thermo, cycles, fluids, turbo, fluidpower, gears, bolts, welds, shafts, drives, elements, mechanisms, dynamics,
+         strength, heat, manuf, charts, materials, power, emach, electronics)
+CALCS = [c for m in _MODS for c in m.CALCS]
 BY_ID = {c.id: c for c in CALCS}
+CASES = list(cases.CASES) + [k for m in _MODS for k in getattr(m, "CASES", [])]
+for _m in _MODS:
+    _checks.CHECKS.update(getattr(_m, "CHECKS", {}))
+    _groups.GROUPS.update(getattr(_m, "GROUPS", {}))
 
 
 def in_module(mid):
     return [c for c in CALCS if c.module == mid]
+
+
+def section_of(mid):
+    return SECTION.get(mid, "mech")
+
+
+def modules_in(sec):
+    """Bölümdeki (hesabı olan) modüller, sıralı."""
+    return [(mid, name) for mid, name in MODULES if section_of(mid) == sec and in_module(mid)]

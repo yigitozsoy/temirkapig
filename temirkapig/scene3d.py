@@ -560,6 +560,20 @@ from .scene3d_elem import ELEM_SCENES  # noqa: E402
 SCENES.update(ELEM_SCENES)
 from .scene3d_strength import STRENGTH_SCENES  # noqa: E402
 SCENES.update(STRENGTH_SCENES)
+from .scene3d_heat import HEAT_SCENES  # noqa: E402
+from .scene3d_prod import PROD_SCENES  # noqa: E402
+SCENES.update(HEAT_SCENES)
+SCENES.update(PROD_SCENES)
+from .scene3d_manuf import MANUF_SCENES  # noqa: E402
+SCENES.update(MANUF_SCENES)
+
+
+def has(cid):
+    """Hesabın 3B sahnesi var mı (elektrik / elektronik hesapları yalnız 2B çizimlidir)."""
+    if "planetary" not in SCENES:
+        from . import scene_gears
+        SCENES.update(scene_gears.SCENES)
+    return cid in SCENES
 
 
 def build(calc, v, r, is_tr=True):
