@@ -30,7 +30,7 @@ from PyQt6.QtCore import QMarginsF, QObject, QPointF, QRectF, QSizeF, Qt, QUrl
 from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen,
                          QTextCharFormat, QTextCursor, QTextDocument, QTextFormat, QTextObjectInterface, QTransform)
 
-from . import __version__, diagrams, project
+from . import __version__, diagrams, links, project, units
 from . import calc as calcs
 from .calc import checks, groups
 from .calc.base import CalcError, fmt, formula_html
@@ -54,6 +54,17 @@ LEVEL_TINT = {checks.OK: "#eaf4ed", checks.WARN: "#fbf2e2", checks.BAD: "#f9e5e4
 PRINT_COLORS = {
     "bg": "#ffffff", "bg2": "#f0f0f0", "fill": "#f4f4f4", "line": "#2b2b2b", "faint": "#8c8c8c", "dim": "#3a3a3a",
     "ink": "#000000", "hl": "#000000", "hl_fill": "#e2e2e2", "hl_fg": "#ffffff",
+}
+
+class Cancelled(Exception):
+    """Kullanıcı ilerleme penceresinde vazgeçti (progress çağrısı yükseltir)."""
+
+
+T_STEP = {
+    "3d": ("3B görünümler alınıyor", "Capturing 3D views"),
+    "layout": ("Sayfalar diziliyor", "Laying out pages"),
+    "toc": ("İçindekiler sayfa numaraları", "Table of contents page numbers"),
+    "paint": ("Sayfa {} / {} yazılıyor", "Writing page {} / {}"),
 }
 
 T = {
@@ -195,8 +206,9 @@ def _differs(i, a, b):
 class Sheet:
     """Bir hesabın rapordaki verisi: girdiler, sonuç, hata, denetimler, sabitlenen karşılaştırma, 3B resim."""
 
-    def __init__(self, c, values, pin=None):
+    def __init__(self, c, values, pin=None, linked=None):
         self.c = c
+        self.linked = linked or {}
         self.v = c.defaults()
         self.v.update(c.coerce(values))
         self.r, self.err = {}, None
@@ -237,8 +249,14 @@ def _sheets(win, cids):
         c = calcs.BY_ID.get(cid)
         if c is None:
             continue
-        vals = getattr(win, "values", None) if cur is not None and cur.id == cid else saved.get(cid)
-        out.append(Sheet(c, vals or {}, pins.get(cid)))
+        lk = getattr(win, "links", None) or {}
+        if cur is not None and cur.id == cid:
+            vals, st = getattr(win, "values", None), getattr(win, "link_state", None) or {}
+        elif lk.get(cid):
+            vals, _r, st = links.solve(cid, saved, lk)          # bağlı girdiler kaynaktan
+        else:
+            vals, st = saved.get(cid), {}
+        out.append(Sheet(c, vals or {}, pins.get(cid), st))
     return out
 
 
@@ -255,13 +273,8 @@ def _render3d(win, sh, lang):
     from . import scene3d
     viewer = getattr(win, "viewer", None)
     gl = getattr(viewer, "gl", None) if viewer is not None else None
-    if gl is None or not hasattr(gl, "image"):
-        return None
-    try:
-        if not gl.isExposed() or getattr(gl, "_gl", None) is None:
-            return None
-    except Exception:       # noqa: BLE001
-        return None
+    if gl is None or not hasattr(gl, "image") or getattr(gl, "_gl", None) is None:
+        return None                         # GL bağlamı hiç kurulmadı (3B görünüm hiç gösterilmedi)
     cur = getattr(win, "cur", None)
     current = cur is not None and cur.id == sh.c.id
     keep = (gl.scene, gl.yaw, gl.pitch, gl.pan, gl.zoomf, gl.sel, gl.hover)
@@ -309,14 +322,16 @@ def _trim(img, pad=0.04):
 
 
 def prepare_3d(win, sheets, opts, lang):
-    """Gereken 3B resimleri alır. 3B görünüm gizliyse (2B kipte) geçici olarak gösterilir."""
+    """Gereken 3B resimleri alır. Bağlam bir kez kurulduysa görünüm gizliyken de ekran dışı çizilir; hiç kurulmadıysa
+    (oturumda 3B hiç açılmadı) 3B görünüm kurulsun diye geçici olarak gösterilir."""
     need = [sh for sh in sheets if _need_3d(sh, opts)]
     if not need or getattr(win, "viewer", None) is None:
         return
     views = getattr(win, "views", None)
+    gl = getattr(win.viewer, "gl", None)
     old = None
     try:
-        if views is not None and views.currentIndex() != 0:
+        if views is not None and views.currentIndex() != 0 and getattr(gl, "_gl", None) is None:
             from PyQt6.QtWidgets import QApplication
             old = views.currentIndex()
             views.setCurrentIndex(0)
@@ -448,8 +463,9 @@ class Report:
     """win: ana pencere (ya da cur / values / pins / file / note / viewer taşıyan benzeri).
     cids None ise açık hesabın tek raporu; liste verilirse proje raporu (project=True da proje biçimini zorlar)."""
 
-    def __init__(self, win, cids=None, opts=None, meta=None, lang=None, project_mode=None, prepare=True):
+    def __init__(self, win, cids=None, opts=None, meta=None, lang=None, project_mode=None, prepare=True, progress=None):
         self.win = win
+        self.progress = progress          # progress(metin ya da (TR, EN) ya da None): ilerleme / olay döngüsü
         self.lang = lang if lang in ("tr", "en") else ("en" if prefs.get("language", "tr") == "en" else "tr")
         self.opts = dict(OPTS)
         self.opts.update(opts or {})
@@ -467,6 +483,8 @@ class Report:
         self.project = bool(project_mode) if project_mode is not None else len(cids) > 1
         self.sheets = _sheets(win, cids)
         if prepare and win is not None:
+            if any(_need_3d(sh, self.opts) for sh in self.sheets):
+                self._step(T_STEP["3d"])
             prepare_3d(win, self.sheets, self.opts, self.lang)
         self.logo = None
         if m["logo"] and os.path.isfile(m["logo"]):
@@ -669,9 +687,10 @@ td.sig {{ height: {q(46)}px; }}
                     f"<td class='h' align='right' width='20%'>{_esc(self.t('result'))}</td></tr>"]
             for o in fl:
                 lhs = f"{_sym(o.sym)} = " if o.sym else ""
-                val = fmt(r.get(o.key), trb) if r else "—"
+                xv, ou = _disp(o, r.get(o.key) if r else None)
+                val = fmt(xv, trb) if r else "—"
                 rows.append(f"<tr><td>{_esc(self.tr(o.name))}</td><td class='f'>{lhs}{formula_html(o.formula)}</td>"
-                            f"<td class='v'>{_esc(val)} <span class='small'>{_esc(o.unit)}</span></td></tr>")
+                            f"<td class='v'>{_esc(val)} <span class='small'>{_esc(ou)}</span></td></tr>")
             out.append("<table class='t' width='100%'>" + "".join(rows) + "</table>")
         # uygunluk
         if self.opts.get("checks", True):
@@ -716,7 +735,9 @@ td.sig {{ height: {q(46)}px; }}
                     ptxt = i.text(px, trb) if i.kind != "num" else (i.choice_label(px, trb) or fmt(px, trb, 6))
                     pc = f"<td class='r'>{_esc(ptxt) if _differs(i, px, x) else ''}</td>"
                 unit = "" if i.choices or i.kind in ("table", "matrix") else _esc(i.unit)
-                rows.append(f"<tr><td class='s'>{_sym(i.sym)}</td><td>{_esc(self.tr(i.name))}</td>{pc}"
+                lk = sh.linked.get(i.key)
+                note = (f"<br><span class='small'>← {_esc(links.describe(lk[0], lk[1], trb))}</span>" if lk else "")
+                rows.append(f"<tr><td class='s'>{_sym(i.sym)}</td><td>{_esc(self.tr(i.name))}{note}</td>{pc}"
                             f"<td class='v'>{_esc(val)}</td><td class='u'>{unit}</td></tr>")
         out = "<table class='t' width='100%'>" + "".join(rows) + "</table>"
         for i in grids:
@@ -756,7 +777,8 @@ td.sig {{ height: {q(46)}px; }}
                 rows.append(f"<tr><td class='g' colspan='{cols}'>{_esc(self.tr(gname))}</td></tr>")
             for o in items:
                 x = r.get(o.key) if r else None
-                val = fmt(x, trb) if r else "—"
+                xv, ou = _disp(o, x)
+                val = fmt(xv, trb) if r else "—"
                 extra = ""
                 if ref:
                     y = ref.get(o.key)
@@ -765,13 +787,13 @@ td.sig {{ height: {q(46)}px; }}
                             and math.isfinite(x) and math.isfinite(y):
                         pct = (x - y) / abs(y) * 100
                         d = (f"{pct:+.1f} %" if abs(pct) < 1e4 else "—").replace(".", "," if trb else ".")
-                    extra = f"<td class='r'>{_esc(fmt(y, trb))}</td>"
+                    extra = f"<td class='r'>{_esc(fmt(_disp(o, y)[0], trb))}</td>"
                     rows.append(f"<tr><td class='s'>{_sym(o.sym)}</td><td>{_esc(self.tr(o.name))}</td>{extra}"
                                 f"<td class='v'>{_esc(val)}</td><td class='r'>{_esc(d)}</td>"
-                                f"<td class='u'>{_esc(o.unit)}</td></tr>")
+                                f"<td class='u'>{_esc(ou)}</td></tr>")
                 else:
                     rows.append(f"<tr><td class='s'>{_sym(o.sym)}</td><td>{_esc(self.tr(o.name))}</td>"
-                                f"<td class='v'>{_esc(val)}</td><td class='u'>{_esc(o.unit)}</td></tr>")
+                                f"<td class='v'>{_esc(val)}</td><td class='u'>{_esc(ou)}</td></tr>")
         out = "<table class='t' width='100%'>" + "".join(rows) + "</table>"
         if ref:
             out += f"<p class='small'>{_esc(self.t('compare_note'))}</p>"
@@ -879,8 +901,11 @@ td.sig {{ height: {q(46)}px; }}
     def layout(self, device, dpi):
         """Belgeyi aygıt için kurar ve sayfalar; proje raporunda içindekiler sayfa numaralarıyla yeniden kurulur."""
         self.device, self.dpi = device, dpi
+        self._breaks = []
+        self._step(T_STEP["layout"])
         self._build(None)
         if self.project:
+            self._step(T_STEP["toc"])
             for _ in range(3):
                 pages = self._chapter_starts()
                 self._build(pages)
@@ -908,16 +933,36 @@ td.sig {{ height: {q(46)}px; }}
         doc.documentLayout().registerHandler(OBJ_TYPE, handler)
         doc._tk_handler = handler                     # ömrü belgeyle
         doc.setHtml(s)
-        for n in self._figs:
-            cur = doc.find(f"@@FIG{n}@@")
-            if cur.isNull():
-                continue
-            cf = QTextCharFormat()
-            cf.setObjectType(OBJ_TYPE)
-            cf.setProperty(OBJ_PROP, n)
-            cur.insertText("￼", cf)
+        if self._figs:                                 # yer tutucular tek geçişte (doc.find her seferinde baştan arar)
+            found = []
+            b = doc.begin()
+            while b.isValid():
+                t = b.text()
+                k = t.find("@@FIG")
+                while k >= 0:
+                    e = t.find("@@", k + 5)
+                    if e < 0:
+                        break
+                    if t[k + 5:e].isdigit():
+                        found.append((b.position() + k, e + 2 - k, int(t[k + 5:e])))
+                    k = t.find("@@FIG", e + 2)
+                b = b.next()
+            cur = QTextCursor(doc)
+            cur.beginEditBlock()
+            for pos, ln, n in reversed(found):         # sondan başa: önceki konumlar kaymaz
+                if n not in self._figs:
+                    continue
+                c = QTextCursor(doc)
+                c.setPosition(pos)
+                c.setPosition(pos + ln, QTextCursor.MoveMode.KeepAnchor)
+                cf = QTextCharFormat()
+                cf.setObjectType(OBJ_TYPE)
+                cf.setProperty(OBJ_PROP, n)
+                c.insertText("￼", cf)
+            cur.endEditBlock()
         self.doc = doc
         self._relayout()
+        self._step()
         self._keep_with_next()
 
     def _relayout(self, start=0):
@@ -929,27 +974,66 @@ td.sig {{ height: {q(46)}px; }}
     def _rect(self, b):
         return self.doc.documentLayout().blockBoundingRect(b)
 
+    def _step(self, text=None):
+        """İlerleme bildirimi (self.progress(metin) çağrılabilirse); arayüz donmasın diye olay döngüsünü de döndürür."""
+        cb = getattr(self, "progress", None)
+        if cb is not None:
+            cb(text)
+
+    def _orphan(self, b, ch):
+        """Başlık bloğu sayfa sonunda yalnız mı kalıyor (sonraki dolu blok sonraki sayfaya taşıyor)?"""
+        nb = b.next()
+        while nb.isValid() and not nb.text().strip() and nb.next().isValid() and self._rect(nb).height() < self._px(2):
+            nb = nb.next()
+        if not nb.isValid():
+            return False
+        top, nr = self._rect(b).top(), self._rect(nb)
+        ptop = int(top // ch)
+        return nr.height() < ch * 0.8 and int((nr.bottom() - 1) // ch) != ptop and top - ptop * ch > self._px(3)
+
+    def _break_before(self, blocks):
+        """Bloklara 'önce sayfa sonu' koyar; tek düzenleme bloğu: Qt yerleşimi bir kez yeniler."""
+        from PyQt6.QtGui import QTextBlockFormat
+        brk = QTextFormat.PageBreakFlag.PageBreak_AlwaysBefore
+        cur = QTextCursor(self.doc)
+        cur.beginEditBlock()
+        for b in blocks:
+            nf = QTextBlockFormat(b.blockFormat())
+            nf.setPageBreakPolicy(brk)
+            QTextCursor(b).setBlockFormat(nf)
+        cur.endEditBlock()
+
     def _keep_with_next(self):
         """Başlık sayfa sonunda tek kalmasın: sonraki blok başka sayfaya taşıyorsa başlık da yeni sayfadan başlar.
-        Yukarıdan aşağı tek geçiş; her taşımadan sonra yerleşim o bloktan itibaren yenilenir."""
-        from PyQt6.QtGui import QTextBlockFormat
+        Her taşıma yerleşimi bütün belgede yeniletir (pahalı), bu yüzden geçiş başına zorunlu sayfa sonlarıyla ayrılan
+        her bölümün yalnız İLK yalnız başlığı taşınır (bölümler birbirinden bağımsız dizilir) ve hepsi tek düzenlemede
+        uygulanır; yeni yalnız başlık kalmayınca durur. Önceki kurulumun kararları (proje raporunun içindekiler sayfa
+        numaralı ikinci kurulumu aynı bloklara sahiptir) önce uygulanır."""
         ch = self.content.height()
         brk = QTextFormat.PageBreakFlag.PageBreak_AlwaysBefore
-        b = self.doc.begin()
-        while b.isValid():
-            bf = b.blockFormat()
-            if bf.headingLevel() and bf.pageBreakPolicy() != brk:
-                nb = b.next()
-                while nb.isValid() and not nb.text().strip() and nb.next().isValid() and                         self._rect(nb).height() < self._px(2):
-                    nb = nb.next()
-                if nb.isValid():
-                    top, nr = self._rect(b).top(), self._rect(nb)
-                    ptop = int(top // ch)
-                    if nr.height() < ch * 0.8 and int((nr.bottom() - 1) // ch) != ptop and top - ptop * ch > self._px(3):
-                        nf = QTextBlockFormat(bf)
-                        nf.setPageBreakPolicy(brk)
-                        QTextCursor(b).setBlockFormat(nf)          # Qt yerleşimi bu bloktan itibaren yeniler
-            b = b.next()
+        done = []
+        hint = [self.doc.findBlockByNumber(n) for n, t in getattr(self, "_breaks", ())]
+        hint = [b for b, (_n, t) in zip(hint, self._breaks) if b.isValid() and b.text() == t] if hint else []
+        if hint:
+            self._break_before(hint)
+            done += [(b.blockNumber(), b.text()) for b in hint]
+        for _ in range(60):
+            new, seg_done = [], False
+            b = self.doc.begin()
+            while b.isValid():
+                bf = b.blockFormat()
+                if bf.pageBreakPolicy() == brk:
+                    seg_done = False
+                elif not seg_done and bf.headingLevel() and self._orphan(b, ch):
+                    new.append(b)
+                    seg_done = True
+                b = b.next()
+            if not new:
+                break
+            done += [(b.blockNumber(), b.text()) for b in new]
+            self._break_before(new)
+            self._step()
+        self._breaks = done
 
     def _chapter_starts(self):
         """Proje raporunda her bölümün (ve imza bölümünün) başladığı sayfa (1'den)."""
@@ -1074,9 +1158,12 @@ td.sig {{ height: {q(46)}px; }}
         if not p.begin(w):
             raise OSError(f"PDF yazılamadı / could not write PDF: {path}")
         try:
-            for i in range(self.page_count()):
+            n = self.page_count()
+            for i in range(n):
                 if i:
                     w.newPage()
+                if i % 4 == 0:
+                    self._step((T_STEP["paint"][0].format(i + 1, n), T_STEP["paint"][1].format(i + 1, n)))
                 self.paint_page(p, i)
         finally:
             p.end()
@@ -1092,9 +1179,12 @@ td.sig {{ height: {q(46)}px; }}
         dev.setDotsPerMeterY(dpm)
         self.layout(dev, dpi)
         out = []
-        for i in range(self.page_count()):
+        n = self.page_count()
+        for i in range(n):
             if pages is not None and i not in pages:
                 continue
+            if i % 4 == 0:
+                self._step((T_STEP["paint"][0].format(i + 1, n), T_STEP["paint"][1].format(i + 1, n)))
             img = QImage(round(self._px(PAGE_W)), round(self._px(PAGE_H)), QImage.Format.Format_ARGB32)
             img.setDotsPerMeterX(dpm)
             img.setDotsPerMeterY(dpm)
@@ -1121,6 +1211,12 @@ def build_html(win, image_url=None):
     for n in list(rep._figs):
         s = s.replace(f"@@FIG{n}@@", f"<img src='{image_url}' width='520'>" if image_url else "")
     return s
+
+
+def _disp(o, x):
+    """Sonucun raporda gösterilecek (değer, birim) çifti: kullanıcının seçtiği gösterim birimi (units.display)."""
+    xv, u = units.display(o.unit, x)
+    return xv, (u if isinstance(xv, (int, float)) and not isinstance(xv, bool) else o.unit)
 
 
 def _num(x, trb):
@@ -1173,10 +1269,10 @@ def write_csv(path, win, cids=None, lang=None):
             w.writerow(head)
             for gname, items in groups.sections(c, "out"):
                 for o in items:
-                    row = [rep.tr(gname) if gname else "", o.sym, rep.tr(o.name),
-                           _num(sh.r.get(o.key), trb) if sh.r else "", o.unit]
+                    xv, ou = _disp(o, sh.r.get(o.key) if sh.r else None)
+                    row = [rep.tr(gname) if gname else "", o.sym, rep.tr(o.name), _num(xv, trb) if sh.r else "", ou]
                     if sh.ref:
-                        row.append(_num(sh.ref.get(o.key), trb))
+                        row.append(_num(_disp(o, sh.ref.get(o.key))[0], trb))
                     w.writerow(row)
             if sh.notes:
                 w.writerow([t("check")])

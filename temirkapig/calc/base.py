@@ -20,6 +20,9 @@ class CalcError(ValueError):
         self.pair = (tr, en or tr)
 
 
+DISPLAY = None       # units.install(): (birim, değer) -> (değer, birim); sonuçların gösterim birimi
+
+
 @dataclass
 class In:
     key: str
@@ -126,6 +129,8 @@ class Calc:
             if i.key == key and i.choices:
                 return i.choice_label(x, tr)
         unit = next((d.unit for d in self.inputs + self.outputs if d.key == key), "")
+        if DISPLAY is not None and any(o.key == key for o in self.outputs):
+            x, unit = DISPLAY(unit, x)               # kullanıcının seçtiği sonuç birimi (units.display)
         return f"{fmt(x, tr)} {unit}".strip()
 
     def inp(self, key):

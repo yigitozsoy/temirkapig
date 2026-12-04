@@ -11,7 +11,7 @@ import numpy as np
 import time
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QImage, QMatrix4x4, QPainter, QPen, QSurfaceFormat, QVector3D
+from PyQt6.QtGui import QColor, QFont, QImage, QMatrix4x4, QOffscreenSurface, QPainter, QPen, QSurfaceFormat, QVector3D
 from PyQt6.QtOpenGL import (QOpenGLBuffer, QOpenGLFramebufferObject, QOpenGLFramebufferObjectFormat, QOpenGLShader,
                             QOpenGLShaderProgram, QOpenGLVersionFunctionsFactory, QOpenGLVersionProfile, QOpenGLWindow)
 from PyQt6.QtWidgets import QApplication, QVBoxLayout, QWidget
@@ -130,6 +130,7 @@ class _GLView(QOpenGLWindow):
         self._gpu = []
         self._grid = None
         self._gl = None
+        self._off = None                    # gizliyken resim almak için ekran dışı yüzey
         self._prog = None
         self._offscreen = False
         self.sel, self.hover = None, None
@@ -256,13 +257,36 @@ class _GLView(QOpenGLWindow):
     def dist(self):
         return self.radius / math.sin(math.radians(self.FOV / 2)) * 1.02 / self.zoomf
 
+    def _make_current(self):
+        """Görünürken pencerenin kendi yüzeyi; gizliyken (2B kip, başka bölüm, simge durumu) aynı bağlam ekran dışı bir
+        yüzeyde: resim yine çerçeve tamponuna çizildiği için pencerenin görünmesi gerekmez."""
+        if self.isExposed():
+            self.makeCurrent()
+            return True
+        ctx = self.context()
+        if ctx is None:
+            return False
+        if self._off is None:
+            self._off = QOffscreenSurface(None, self)
+            self._off.setFormat(ctx.format())
+            self._off.create()
+        return bool(self._off.isValid() and ctx.makeCurrent(self._off))
+
+    def _done_current(self):
+        if self.isExposed():
+            self.doneCurrent()
+        elif self.context() is not None:
+            self.context().doneCurrent()
+
     def image(self, scale=1):
-        """Görünen karenin resmi (ekran görüntüsü / test). Ekran dışında yeniden çizilir, işaretler dahil."""
-        if self._gl is None or not self.isExposed():
+        """Karenin resmi (ekran görüntüsü / rapor / test), işaretler dahil. Ekran dışı tampona yeniden çizilir; bağlam bir kez
+        kurulduysa (görünüm en az bir kez gösterildiyse) pencere gizliyken de çalışır."""
+        if self._gl is None:
             return self.grabFramebuffer()
         dpr = self.devicePixelRatio() * scale
         w, h = max(1, int(self.width() * dpr)), max(1, int(self.height() * dpr))
-        self.makeCurrent()
+        if not self._make_current():
+            return self.grabFramebuffer()
         try:
             ff = QOpenGLFramebufferObjectFormat()
             ff.setAttachment(QOpenGLFramebufferObject.Attachment.CombinedDepthStencil)
@@ -278,7 +302,7 @@ class _GLView(QOpenGLWindow):
                 fbo.release()
             img = fbo.toImage().convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
         finally:
-            self.doneCurrent()
+            self._done_current()
         p = QPainter(img)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.scale(w / max(1, self.width()), h / max(1, self.height()))

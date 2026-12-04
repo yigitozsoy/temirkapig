@@ -76,6 +76,7 @@ GROUPS = {
                 "out": [(("Konum", "Position"), "kind"), (MOTION, "w3"), (("Bağlama noktası", "Coupler point"), "xP")]},
     "crank_slider": {"out": [(MOTION, "lam"), (FORCES, "Fg")]},
     "steel_lib": {"out": [(SPEC, "cat"), (("Mekanik", "Mechanical"), "rp"), (("Fiziksel", "Physical"), "E"), (NOTES, "weld")]},
+    "alloy_lib": {"out": [(SPEC, "cat"), (("Mekanik", "Mechanical"), "rp"), (("Fiziksel", "Physical"), "E"), (NOTES, "weld")]},
     "beam": {"in": [(("Kiriş ve yük", "Beam and load"), None), (("Kesit", "Section"), "shape"), (MAT, "E")],
              "out": [(("Kesit", "Section"), "sec"), (FORCES, "RA"), (STRESS, "sigma"),
                      (("Şekil değiştirme", "Deformation"), "delta")]},

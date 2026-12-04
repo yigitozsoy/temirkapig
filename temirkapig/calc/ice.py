@@ -496,6 +496,15 @@ CASES = [
          tol=0.002,
          source="Elle (ayrı betik): V_H = 6·π·0,12²/4·0,14; p_me = 2·250/(V_H·30) kPa; b_e = 52/250 kg/kWh; "
                 "Q̇_y = 52/3600·43 MJ/kg; (H/Y)_st = (0,862/12,011 + 0,138/(4·1,008))·137,33, H/Y = 1,6·(H/Y)_st"),
+    Case("ice_sim", T("Oktan, λ = 1: silindir dolgusu ve çevrim yakıtı (elle)",
+                      "Octane, λ = 1: trapped charge and fuel per cycle (hand)"),
+         {"fuel": 13, "lam": 1.0, "B": 86, "S": 86, "eps": 10.5, "p1": 100, "T1": 50, "xr": 4},
+         {"mch": 620.454, "mfc": 37.1631},
+         tol=0.001,
+         source="Elle (ayrı betik): C₈H₁₈ + 12,5 (O₂ + 3,76 N₂); M_taze = 1830,9 / 60,5 = 30,264, M_ürün = 1830,9 / 64 "
+                "= 28,608 g/mol; artık %4: M = 1 / (0,96/30,264 + 0,04/28,608) = 30,192, R = 275,38 J/(kg·K); "
+                "V₁ = π/4·0,086²·0,086·10,5/9,5; m_d = 100 kPa·V₁ / (R·323,15 K) = 620,45 mg; "
+                "m_y = 0,96·m_d·114,23/1830,9 = 37,163 mg"),
 ]
 
 

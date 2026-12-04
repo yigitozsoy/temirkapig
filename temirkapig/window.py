@@ -2,786 +2,33 @@
 (girdiler, sonuçlar, formüller), altta durum çubuğu. Çizimde, ağaçta ya da sonuç satırında seçilen parça üçünde birden
 vurgulanır."""
 import copy
-import html
-import math
 import os
 import time
 
-from PyQt6.QtCore import QEvent, QLocale, QPoint, QPointF, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont, QFontMetrics, QGuiApplication, QIcon, QKeySequence, QPainter, QShortcut, QTransform
-from PyQt6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
-                             QLineEdit, QMainWindow, QMenu, QMessageBox, QFileDialog, QPushButton, QScrollArea,
-                             QSizePolicy, QSlider, QSplitter, QStackedWidget, QTabBar, QTreeWidget, QTreeWidgetItem,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtCore import QPointF, QSize, Qt, QTimer
+from PyQt6.QtGui import QFont, QGuiApplication, QIcon, QKeySequence, QShortcut
+from PyQt6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel,
+                             QLineEdit, QMainWindow, QMenu, QMessageBox, QFileDialog, QPushButton, QSizePolicy,
+                             QSlider, QSplitter, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import __version__, calc, diagrams, overlay, project, scene3d, shortcuts, theme
-from .calc import checks, groups
-from .calc.base import CalcError, fmt, formula_html
+from . import __version__, calc, diagrams, links, project, scene3d, shortcuts, theme, units
+from .calc import checks
+from .calc.base import CalcError
 from .config import asset, prefs
 from .i18n import is_tr, t, tr
-from .inputs import ChoiceBox, GridBox, NumBox, ScrubLabel, TextBox
+from .inputs import NumBox
 from .palette_cmd import fold
+from .canvas import Canvas
+from .inspector import Inspector
+from .links_ui import LinksMixin
+from .ui_common import CIRCLED, code, _label, _divider, _icon_btn, _tip, ElideLabel, _defn
 
-ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"'
-PREFIX = {"thermo": "TD", "fluids": "AK", "gears": "DS", "bolts": "CB", "turbo": "PT", "shafts": "MR", "drives": "KZ", "mech": "ME", "dynamics": "MD", "strength": "MK", "heat": "IT", "charts": "DG", "mat": "MZ", "elem": "EL",
-          "fluidpower": "HP", "welds": "KB", "manuf": "IM", "power": "ET", "emach": "EM", "electronics": "ED",
-          "chem": "YN", "engine": "MT", "cvol": "KH", "flight": "UC", "ballistics": "BL", "fracture": "KM", "civil": "BA", "hvac": "IK",
-          "stats": "OV", "numeric": "SA", "linalg": "LC"}
 SECTIONS = ("mech", "elec", "math", "solver", "circuit")
 PAGE = {"circuit": 1, "solver": 2}                # hesap dışı bölümlerin sayfası (0: hesap sayfası)
 CALC_SECS = ("mech", "elec", "math")              # hesap bölümleri (devre sayfası dışındakiler)
-CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 
 
-def code(c):
-    items = calc.in_module(c.module)
-    return f"{PREFIX.get(c.module, 'XX')}-{items.index(c) + 1:02d}"
-
-
-def _sym(s):
-    """'d_a1' → d<sub>a1</sub> (sembollerde alt simge)."""
-    if "_" not in s:
-        return html.escape(s, quote=False)
-    base, sub = s.split("_", 1)
-    return f"{html.escape(base, quote=False)}<sub>{html.escape(sub, quote=False)}</sub>"
-
-
-def _label(text, name=None, wrap=False):
-    lb = QLabel(text)
-    if name:
-        lb.setObjectName(name)
-    lb.setWordWrap(wrap)
-    return lb
-
-
-def _divider(vertical=False):
-    d = QFrame()
-    d.setObjectName("VDivider" if vertical else "Divider")
-    return d
-
-
-def _icon_btn(glyph, tip, name="IconBtn"):
-    b = QPushButton(glyph)
-    b.setObjectName(name)
-    b.setToolTip(tip)
-    b.setCursor(Qt.CursorShape.PointingHandCursor)
-    return b
-
-
-def _tip(text, sid):
-    """İpucu + kısayol: 'Geri  (Alt+Left)'."""
-    keys = shortcuts.keys_of(sid)
-    return f"{text}  ({shortcuts.native(keys[0])})" if keys else text
-
-
-class ElideLabel(QLabel):
-    """Sığmayan yazı kesik kalmasın: sonu '…' ile kısaltılır."""
-
-    def paintEvent(self, _e):
-        p = QPainter(self)
-        p.setPen(self.palette().color(self.foregroundRole()))
-        r = self.contentsRect()
-        p.drawText(r, int(self.alignment()) | int(Qt.AlignmentFlag.AlignVCenter),
-                   self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, r.width()))
-
-
-def _defn(c, key):
-    for x in c.inputs + c.outputs:
-        if x.key == key:
-            return x
-    return None
-
-
-# ------------------------------------------------------------------ tuval
-class Canvas(QWidget):
-    picked = pyqtSignal(object)
-    zoomed = pyqtSignal(float)
-    menu_req = pyqtSignal(QPoint)
-
-    def __init__(self):
-        super().__init__()
-        self.setObjectName("Canvas")
-        self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-        self.calc, self.v, self.r, self.err, self.sel, self.hover = None, {}, {}, None, None, None
-        self.zoom, self.pan = 1.0, QPointF()
-        self.opts = dict(prefs.get("view") or {})
-        self._hits, self._drag = [], None
-
-    def set_data(self, c, v, r, err):
-        self.calc, self.v, self.r, self.err = c, v, r, err
-        self.update()
-
-    def set_sel(self, key):
-        self.sel = key
-        self.update()
-
-    def set_zoom(self, z, anchor=None):
-        z = min(6.0, max(0.4, z))
-        if anchor is not None:
-            before = self._xf().inverted()[0].map(anchor)
-            self.zoom = z
-            after = self._xf().map(before)
-            self.pan += anchor - after
-        else:
-            self.zoom = z
-        self.zoomed.emit(self.zoom)
-        self.update()
-
-    def fit(self):
-        self.pan = QPointF()
-        self.set_zoom(1.0)
-
-    def _xf(self):
-        w, h = self.width(), self.height()
-        s = min(w / diagrams.W, h / diagrams.H) * 0.94 * self.zoom
-        return QTransform(s, 0, 0, s, w / 2 - diagrams.W / 2 * s + self.pan.x(), h / 2 - diagrams.H / 2 * s + self.pan.y())
-
-    def paintEvent(self, _e):
-        cols = theme.canvas_colors()
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), cols["bg"])
-        self._hits = []
-        if not self.calc or self.calc.id not in diagrams.DIAGRAMS:
-            return
-        if self.err or not self.r:
-            p.setPen(cols["dim"])
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.err or t("invalid"))
-            return
-        fn, keys = diagrams.DIAGRAMS[self.calc.id]
-        p.setTransform(self._xf())
-        ctx = diagrams.Ctx(p, self.calc, self.v, self.r, self.sel, self.opts, cols, is_tr())
-        try:
-            fn(ctx)
-        except (ValueError, ZeroDivisionError, OverflowError, KeyError):
-            pass
-        p.resetTransform()
-        xf = self._xf()
-        show_nums = self.opts.get("numbers", True)
-        for n, key in enumerate(keys, 1):
-            if key not in ctx.parts or not (show_nums or key == self.sel):
-                continue
-            a, b = (xf.map(q) for q in ctx.parts[key])
-            self._hits.append((key, b, a))
-            overlay.bubble(p, n, a, b, key == self.sel, key == self.hover, cols)
-            if key == self.sel:
-                d = _defn(self.calc, key)
-                overlay.callout(p, self.width(), self.height(), a, b, ctx.lab(key), tr(d.name) if d else "", cols)
-
-    def _hit(self, pos):
-        for key, b, a in self._hits:
-            if math.hypot(pos.x() - b.x(), pos.y() - b.y()) < 14 or math.hypot(pos.x() - a.x(), pos.y() - a.y()) < 9:
-                return key
-        return None
-
-    def mousePressEvent(self, e):
-        key = self._hit(e.position())
-        if e.button() == Qt.MouseButton.LeftButton and key:
-            self.picked.emit(key)
-            return
-        if e.button() == Qt.MouseButton.RightButton:     # sağ tık menüsü (contextMenuEvent)
-            return
-        self._drag = (e.position(), QPointF(self.pan), e.button() == Qt.MouseButton.MiddleButton)
-        if e.button() == Qt.MouseButton.MiddleButton:
-            self.setCursor(Qt.CursorShape.ClosedHandCursor)
-
-    def contextMenuEvent(self, e):
-        self.menu_req.emit(e.globalPos())
-
-    def keyPressEvent(self, e):
-        k = e.key()
-        if e.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
-            return super().keyPressEvent(e)
-        if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-            self.set_zoom(self.zoom * 1.15)
-        elif k in (Qt.Key.Key_Minus, Qt.Key.Key_Underscore):
-            self.set_zoom(self.zoom / 1.15)
-        elif k == Qt.Key.Key_0:
-            self.fit()
-        elif k in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down):
-            d = {Qt.Key.Key_Left: (40, 0), Qt.Key.Key_Right: (-40, 0), Qt.Key.Key_Up: (0, 40), Qt.Key.Key_Down: (0, -40)}[k]
-            self.pan += QPointF(*d)
-            self.update()
-        else:
-            super().keyPressEvent(e)
-
-    def mouseMoveEvent(self, e):
-        if self._drag:
-            start, pan0, _ = self._drag
-            d = e.position() - start
-            if abs(d.x()) + abs(d.y()) > 3:
-                self._drag = (start, pan0, True)
-                self.pan = pan0 + d
-                self.setCursor(Qt.CursorShape.ClosedHandCursor)
-                self.update()
-            return
-        key = self._hit(e.position())
-        if key != self.hover:
-            self.hover = key
-            self.setCursor(Qt.CursorShape.PointingHandCursor if key else Qt.CursorShape.ArrowCursor)
-            self.update()
-
-    def mouseReleaseEvent(self, e):
-        if self._drag and not self._drag[2] and e.button() == Qt.MouseButton.LeftButton:
-            self.picked.emit(None)              # boşluğa tık: seçimi kaldır
-        self._drag = None
-        self.setCursor(Qt.CursorShape.ArrowCursor)
-
-    def mouseDoubleClickEvent(self, e):
-        if not self._hit(e.position()):
-            self.fit()
-
-    def wheelEvent(self, e):
-        steps = e.angleDelta().y() / 120
-        self.set_zoom(self.zoom * (1.15 ** steps), e.position())
-
-    def leaveEvent(self, _e):
-        if self.hover:
-            self.hover = None
-            self.update()
-
-
-# ------------------------------------------------------------------ inceleme paneli
-class Row(QFrame):
-    """Sonuç satırı: sembol, ad, değer, birim. Tıklanınca parçayı seçer; çift tık değeri kopyalar; sağ tık menüsü
-    (değer, "sembol = değer birim", formül); üstüne gelince formül ipucu."""
-    clicked = pyqtSignal(str)
-    copied = pyqtSignal(str)
-
-    def __init__(self, o):
-        super().__init__()
-        self.key, self.o = o.key, o
-        self.setObjectName("Row")
-        self.setProperty("sel", False)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        if o.formula and o.formula not in ("girdi", "input"):
-            fx = formula_html(o.formula)
-            self.setToolTip(f"{_sym(o.sym)} = {fx}" if o.sym else fx)
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(8, 5, 8, 5)
-        lay.setSpacing(8)
-        s = _label(_sym(o.sym), "Sym")
-        s.setFixedWidth(46)
-        lay.addWidget(s)
-        nm = _label(tr(o.name), "RowName", wrap=True)          # uzun adlar paneli genişletmesin
-        nm.setMinimumWidth(40)
-        lay.addWidget(nm, 1)
-        self.ref = _label("", "RefVal")                         # sabitlenen sonuç (karşılaştırma)
-        self.ref.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.ref.setMaximumWidth(90)
-        self.ref.hide()
-        lay.addWidget(self.ref)
-        self.value = _label("—", "Value", wrap=True)            # metin sonuçları (karar) satıra sığsın
-        self.value.setMaximumWidth(150)
-        self.value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        lay.addWidget(self.value)
-        u = _label(o.unit, "Unit")
-        u.setFixedWidth(48)
-        lay.addWidget(u)
-
-    def fit_value(self):
-        """Kısa değer seçilince (kalın) iki satıra kırılmasın: en küçük genişlik kalın yazıya göre."""
-        f = QFont(self.value.font())
-        f.setBold(True)
-        w = QFontMetrics(f).horizontalAdvance(self.value.text()) + 6
-        self.value.setMinimumWidth(min(150, w))
-
-    def set_sel(self, on):
-        if self.property("sel") != on:
-            self.setProperty("sel", on)
-            for w in [self] + self.findChildren(QLabel):
-                w.style().unpolish(w)
-                w.style().polish(w)
-
-    def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit(self.key)
-
-    def mouseDoubleClickEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
-            self._copy(self.text_value())
-
-    def text_value(self):
-        v = self.value.text()
-        return "" if v == "—" else v
-
-    def text_line(self):
-        v = self.text_value()
-        s = f"{self.o.sym} = {v}" if self.o.sym else v
-        if isinstance(getattr(self, "raw", None), (tuple, str)):     # metin sonuçta birim yok
-            return s
-        return f"{s} {self.o.unit}".rstrip()
-
-    def _copy(self, text):
-        if text:
-            QGuiApplication.clipboard().setText(text)
-            self.copied.emit(text)
-
-    def contextMenuEvent(self, e):
-        self.clicked.emit(self.key)
-        m = QMenu(self)
-        m.setObjectName("Menu")
-        has = bool(self.text_value())
-        m.addAction(t("copy_value"), lambda: self._copy(self.text_value())).setEnabled(has)
-        line = self.text_line()
-        m.addAction(t("copy_line", s=(line if len(line) < 40 else line[:38] + "…").replace("&", "&&")),
-                    lambda: self._copy(self.text_line())).setEnabled(has)
-        if self.o.formula and self.o.formula not in ("girdi", "input"):
-            f = f"{self.o.sym} = {self.o.formula}" if self.o.sym else self.o.formula
-            m.addAction(t("copy_formula"), lambda: self._copy(f))
-        m.exec(e.globalPos())
-
-
-GLYPH = {checks.OK: "", checks.WARN: "", checks.BAD: ""}
-LEVEL_TITLE = {checks.OK: "v_ok", checks.WARN: "v_warn", checks.BAD: "v_bad"}
-
-
-class Verdict(QFrame):
-    """Sonuçların başındaki özet: tasarım uygun mu, değilse neden (calc/checks.py)."""
-    picked = pyqtSignal(object)
-
-    def __init__(self):
-        super().__init__()
-        self.setObjectName("Verdict")
-        self.setProperty("level", "none")
-        self.lay = QVBoxLayout(self)
-        self.lay.setContentsMargins(12, 9, 12, 10)
-        self.lay.setSpacing(5)
-        self.hide()
-
-    def set_notes(self, notes):
-        while self.lay.count():
-            it = self.lay.takeAt(0)
-            if it.widget():
-                it.widget().hide()
-                it.widget().deleteLater()
-            elif it.layout():
-                _clear(it.layout())
-        if not notes:
-            self.hide()
-            return
-        lvl = checks.worst(notes)
-        self.setProperty("level", ("ok", "warn", "bad")[lvl])
-        self.style().unpolish(self)
-        self.style().polish(self)
-        nbad = sum(1 for lv, _ in notes if lv == lvl)
-        head = QHBoxLayout()
-        head.setSpacing(8)
-        g = _label(GLYPH[lvl], "VGlyph")
-        g.setProperty("level", ("ok", "warn", "bad")[lvl])
-        head.addWidget(g)
-        head.addWidget(_label(t(LEVEL_TITLE[lvl], n=nbad), "VTitle"), 1)
-        self.lay.addLayout(head)
-        for lv, msg in sorted(notes, key=lambda x: -x[0]):
-            row = QHBoxLayout()
-            row.setSpacing(8)
-            gl = _label(GLYPH[lv], "VGlyphSmall")
-            gl.setProperty("level", ("ok", "warn", "bad")[lv])
-            gl.setFixedWidth(16)
-            row.addWidget(gl, 0, Qt.AlignmentFlag.AlignTop)
-            tx = _label(tr(msg), "VText" if lv else "VTextOk", wrap=True)
-            tx.setTextFormat(Qt.TextFormat.PlainText)
-            row.addWidget(tx, 1)
-            self.lay.addLayout(row)
-        self.show()
-
-
-def _clear(layout):
-    while layout.count():
-        it = layout.takeAt(0)
-        if it.widget():
-            it.widget().hide()
-            it.widget().deleteLater()
-        elif it.layout():
-            _clear(it.layout())
-
-
-class GroupHead(QPushButton):
-    """Katlanır bölüm başlığı (calc/groups.py)."""
-
-    def __init__(self, text, open_):
-        super().__init__()
-        self.setObjectName("GroupHead")
-        self.setCheckable(True)
-        self.setChecked(open_)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(2, 0, 4, 0)
-        lay.setSpacing(6)
-        self.glyph = _label("", "GroupGlyph")
-        self.text = _label(text, "GroupText")
-        for w in (self.glyph, self.text):
-            w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        lay.addWidget(self.glyph)
-        lay.addWidget(self.text, 1)
-        self.toggled.connect(self._sync)
-        self._sync(open_)
-
-    def _sync(self, on):
-        self.glyph.setText("" if on else "")
-
-
-class Inspector(QFrame):
-    picked = pyqtSignal(object)
-    changed = pyqtSignal(str, object)          # sayı; metin / tablo girdisinde str / list
-    reset_req = pyqtSignal()
-    copy_req = pyqtSignal()
-    pin_req = pyqtSignal()
-    pdf_req = pyqtSignal()
-
-    def __init__(self):
-        super().__init__()
-        self.setObjectName("Inspector")
-        self.calc, self.spins, self.vals, self.rows, self.in_labels, self.result = None, {}, {}, {}, {}, {}
-        self.notes, self.ref_result, self.groups = [], None, []
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        self.tabs = QTabBar()
-        self.tabs.setObjectName("Tabs")
-        self.tabs.setExpanding(True)
-        self.tabs.setDrawBase(False)
-        for k in ("tab_calc", "tab_formulas"):
-            self.tabs.addTab(t(k))
-        lay.addWidget(self.tabs)
-        lay.addWidget(_divider())
-        self.stack = QStackedWidget()
-        lay.addWidget(self.stack, 1)
-        self.tabs.currentChanged.connect(self.stack.setCurrentIndex)
-        foot = QHBoxLayout()
-        foot.setContentsMargins(16, 10, 16, 14)
-        foot.setSpacing(8)
-        self.btn_copy = QPushButton(t("copy"))
-        self.btn_copy.setObjectName("Primary")
-        self.btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_copy.clicked.connect(self.copy_req.emit)
-        self.btn_copy.setToolTip(_tip(t("copy"), "copy_results"))
-        foot.addWidget(self.btn_copy, 1)
-        self.btn_pin = _icon_btn("", t("pin"), "IconBtnBox")
-        self.btn_pin.setCheckable(True)
-        self.btn_pin.clicked.connect(self.pin_req.emit)
-        foot.addWidget(self.btn_pin)
-        pdf = _icon_btn("", t("report"), "IconBtnBox")
-        pdf.clicked.connect(self.pdf_req.emit)
-        foot.addWidget(pdf)
-        rs = _icon_btn("", t("reset"), "IconBtnBox")
-        rs.clicked.connect(self.reset_req.emit)
-        foot.addWidget(rs)
-        lay.addLayout(foot)
-
-    def _scroll(self, w):
-        sc = QScrollArea()
-        sc.setObjectName("Scroll")
-        sc.setWidgetResizable(True)
-        sc.setFrameShape(QFrame.Shape.NoFrame)
-        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        sc.setWidget(w)
-        return sc
-
-    def build(self, c, values):
-        self.calc = c
-        while self.stack.count():
-            w = self.stack.widget(0)
-            self.stack.removeWidget(w)
-            w.deleteLater()
-
-        page = QWidget()
-        page.setObjectName("Pane")
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(16, 14, 12, 14)
-        lay.setSpacing(8)
-        head = QHBoxLayout()
-        head.setSpacing(8)
-        title = _label(tr(c.name), "InsTitle", wrap=True)
-        head.addWidget(title, 1)
-        head.addWidget(_label(code(c), "Code"), 0, Qt.AlignmentFlag.AlignTop)
-        lay.addLayout(head)
-        lay.addWidget(_label(tr(c.desc), "Small", wrap=True))
-        lay.addSpacing(4)
-        lay.addWidget(_divider())
-        lay.addWidget(_label(t("inputs"), "Section"))
-
-        loc = QLocale(QLocale.Language.Turkish if is_tr() else QLocale.Language.English)
-        loc.setNumberOptions(QLocale.NumberOption.OmitGroupSeparator)
-        self.spins, self.in_labels, self.groups = {}, {}, []
-        for gname, items in groups.sections(c, "in"):
-            g = QGridLayout()
-            g.setContentsMargins(0, 0, 0, 0)
-            g.setHorizontalSpacing(10)
-            g.setVerticalSpacing(6)
-            g.setColumnStretch(0, 1)
-            r = 0
-            for i in items:
-                text = html.escape(tr(i.name), quote=False)
-                if i.kind != "num":
-                    if i.kind == "text":
-                        sp = TextBox()
-                        sp.advance.connect(lambda back, k=i.key: self.focus_next(k, back))
-                        sp.installEventFilter(self)
-                        sp.setProperty("key", i.key)
-                    else:
-                        sp = GridBox(i, is_tr())
-                        sp.table.installEventFilter(self)
-                        sp.table.setProperty("key", i.key)
-                    sp.setValue(values.get(i.key, i.default))
-                    sp.valueChanged.connect(lambda val, k=i.key: self.changed.emit(k, val))
-                    nm = QLabel(text)
-                    tip = i.sym.replace("_", "") if i.sym else ""
-                    if i.unit:
-                        tip = f"{tip}  ·  {i.unit}" if tip else i.unit
-                    nm.setToolTip(tip)
-                    nm.setObjectName("InName")
-                    nm.setWordWrap(True)
-                    nm.setProperty("sel", False)
-                    g.addWidget(nm, r, 0, 1, 2)          # geniş girdi: ad üstte, kutu iki sütunu kaplar
-                    g.addWidget(sp, r + 1, 0, 1, 2)
-                    r += 2
-                    self.spins[i.key], self.in_labels[i.key] = sp, nm
-                    continue
-                if i.choices:
-                    sp = ChoiceBox(i, is_tr())
-                    sp.setValue(values.get(i.key, i.default))
-                    sp.valueChanged.connect(lambda val, k=i.key: self.changed.emit(k, val))
-                    nm = QLabel(text)
-                    nm.setToolTip(i.sym.replace("_", ""))
-                else:
-                    sp = NumBox()
-                    sp.setLocale(loc)
-                    sp.setDecimals(i.dec)
-                    sp.setRange(i.lo, i.hi)
-                    sp.setSingleStep(i.step)
-                    if i.unit:
-                        sp.setSuffix(f" {i.unit}")
-                    # NoButtons stil sayfasıyla metin alanı 1 piksele iniyor (Qt hatası): düğmeler stilde 0 genişlikte
-                    sp.lineEdit().setTextMargins(6, 0, 6, 0)
-                    sp.setAlignment(Qt.AlignmentFlag.AlignRight)
-                    sp.setValue(values.get(i.key, i.default))
-                    sp.valueChanged.connect(lambda val, k=i.key: self.changed.emit(k, val))
-                    sp.advance.connect(lambda back, k=i.key: self.focus_next(k, back))
-                    sp.lineEdit().installEventFilter(self)
-                    sp.lineEdit().setProperty("key", i.key)
-                    lo, hi = fmt(i.lo, is_tr()), fmt(i.hi, is_tr())
-                    rng = t("range", lo=lo, hi=hi, u=i.unit).strip()
-                    tip = f"{i.sym.replace('_', '')}  ·  {rng}" if i.sym else rng
-                    sp.range_tip = t("range_clamped", lo=lo, hi=hi, u=i.unit).replace("  ", " ")
-                    nm = ScrubLabel(text, sp)
-                    nm.setToolTip(tip)
-                    sp.setToolTip(tip)
-                nm.setObjectName("InName")
-                nm.setWordWrap(True)
-                nm.setMinimumWidth(40)
-                nm.setProperty("sel", False)
-                sp.setFixedWidth(150)
-                g.addWidget(nm, r, 0)
-                g.addWidget(sp, r, 1)
-                r += 1
-                self.spins[i.key], self.in_labels[i.key] = sp, nm
-            self._group(lay, c, "in", gname, g, [i.key for i in items])
-        self.update_visible(values)
-        lay.addSpacing(6)
-        lay.addWidget(_divider())
-        lay.addWidget(_label(t("results"), "Section"))
-        self.err = _label("", "Error", wrap=True)
-        self.err.hide()
-        lay.addWidget(self.err)
-        self.verdict = Verdict()
-        self.verdict.picked.connect(self.picked.emit)
-        lay.addWidget(self.verdict)
-        hdr = QHBoxLayout()
-        hdr.setContentsMargins(8, 0, 8, 0)
-        hdr.addWidget(_label(t("quantity"), "ColHead"), 1)
-        self.ref_head = _label(t("pinned"), "ColHead")
-        self.ref_head.hide()
-        hdr.addWidget(self.ref_head)
-        hdr.addSpacing(8)
-        hdr.addWidget(_label(t("value"), "ColHead"))
-        lay.addLayout(hdr)
-        self.rows, self.vals = {}, {}
-        for gname, items in groups.sections(c, "out"):
-            box = QVBoxLayout()
-            box.setContentsMargins(0, 0, 0, 0)
-            box.setSpacing(1)
-            for o in items:
-                row = Row(o)
-                row.clicked.connect(lambda k: self.picked.emit(k))
-                row.copied.connect(lambda x: self.toast(t("copied_x", x=x if len(x) < 48 else x[:46] + "…")))
-                box.addWidget(row)
-                self.rows[o.key], self.vals[o.key] = row, row.value
-            self._group(lay, c, "out", gname, box, [o.key for o in items])
-        lay.addStretch(1)
-        self.stack.addWidget(self._scroll(page))
-
-        fpage = QWidget()
-        fpage.setObjectName("Pane")
-        fl = QVBoxLayout(fpage)
-        fl.setContentsMargins(16, 14, 12, 14)
-        fl.setSpacing(12)
-        self.f_vals = {}
-        for o in c.outputs:
-            if not o.formula or o.formula in ("girdi", "input"):
-                continue
-            blk = QVBoxLayout()
-            blk.setSpacing(1)
-            blk.addWidget(_label(html.escape(tr(o.name)), "Small"))
-            fx = _label(f"{_sym(o.sym)} = {formula_html(o.formula)}" if o.sym else formula_html(o.formula), "FormulaBig", wrap=True)
-            blk.addWidget(fx)
-            fv = _label("", "Muted")
-            blk.addWidget(fv)
-            self.f_vals[o.key] = fv
-            fl.addLayout(blk)
-        fl.addStretch(1)
-        self.stack.addWidget(self._scroll(fpage))
-        self.stack.setCurrentIndex(self.tabs.currentIndex())
-
-    def _group(self, lay, c, which, name, inner, keys):
-        """Bölüm: başlıksız ise düz eklenir; başlıklı ise katlanır (durumu tercihlerde)."""
-        box = QWidget()
-        box.setObjectName("Pane")
-        box.setLayout(inner)
-        if name is None:
-            lay.addWidget(box)
-            return
-        gid = f"{c.id}:{which}:{name[0]}"
-        closed = set(prefs.get("collapsed") or [])
-        head = GroupHead(tr(name), gid not in closed)
-        box.setVisible(gid not in closed)
-
-        def toggle(on, gid=gid, box=box):
-            box.setVisible(on)
-            cl = set(prefs.get("collapsed") or [])
-            (cl.discard if on else cl.add)(gid)
-            prefs.set("collapsed", sorted(cl))
-        head.toggled.connect(toggle)
-        lay.addWidget(head)
-        lay.addWidget(box)
-        self.groups.append((head, box, keys))
-
-    def update_visible(self, values):
-        """Koşullu girdiler (In.show): ilgisiz ölçüler gizlenir."""
-        if not self.calc:
-            return
-        for i in self.calc.inputs:
-            if i.show is None or i.key not in self.spins:
-                continue
-            on = i.visible(values)
-            self.spins[i.key].setVisible(on)
-            self.in_labels[i.key].setVisible(on)
-
-    def focus_input(self, key):
-        sp = self.spins.get(key)
-        if sp is None:
-            return False
-        self.open_group_of(key)
-        if self.tabs.currentIndex() != 0:
-            self.tabs.setCurrentIndex(0)
-        sc = self.stack.widget(0)
-        if isinstance(sc, QScrollArea):
-            sc.ensureWidgetVisible(sp, 0, 40)
-        sp.setFocus(Qt.FocusReason.TabFocusReason)
-        if isinstance(sp, NumBox):
-            sp.selectAll()
-        return True
-
-    def visible_inputs(self):
-        if not self.calc:
-            return []
-        return [i.key for i in self.calc.inputs if i.key in self.spins and i.visible(self._values())]
-
-    def _values(self):
-        return {k: sp.value() for k, sp in self.spins.items()}
-
-    def focus_first(self):
-        keys = self.visible_inputs()
-        return self.focus_input(keys[0]) if keys else False
-
-    def focus_next(self, key, back=False):
-        """Enter: sıradaki (Shift+Enter: önceki) görünür girdiye geç; sonuncudan sonra başa döner."""
-        keys = self.visible_inputs()
-        if key not in keys:
-            return
-        i = (keys.index(key) + (-1 if back else 1)) % len(keys)
-        self.focus_input(keys[i])
-
-    def toast(self, text, ms=1600):
-        """Kısa bildirim (Kopyalandı): panelin altında, düğmelerin üstünde."""
-        lb = getattr(self, "_toast", None)
-        if lb is None:
-            lb = self._toast = QLabel(self)
-            lb.setObjectName("Toast")
-            lb.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            self._toast_timer = QTimer(self)
-            self._toast_timer.setSingleShot(True)
-            self._toast_timer.timeout.connect(lb.hide)
-        lb.setText(text)
-        lb.adjustSize()
-        lb.move(max(8, (self.width() - lb.width()) // 2), self.height() - lb.height() - 64)
-        lb.show()
-        lb.raise_()
-        self._toast_timer.start(ms)
-
-    def open_group_of(self, key):
-        """Seçilen anahtar kapalı bir bölümdeyse bölümü açar."""
-        for head, box, keys in self.groups:
-            if key in keys and not head.isChecked():
-                head.setChecked(True)
-
-    def eventFilter(self, obj, ev):
-        if ev.type() == QEvent.Type.FocusIn and obj.property("key"):
-            self.picked.emit(obj.property("key"))
-        return False
-
-    def set_ref(self, ref):
-        """Sabitlenen sonuç: her satırda değerin solunda soluk gösterilir; None kaldırır."""
-        self.ref_result = ref
-        self.ref_head.setVisible(bool(ref))
-        for k, row in self.rows.items():
-            row.ref.setVisible(bool(ref))
-        self.show_result(self.result, self.err.text() or None, self.notes)
-
-    def show_result(self, result, err, notes=()):
-        self.result, self.notes = result, list(notes)
-        self.err.setVisible(bool(err))
-        self.err.setText(err or "")
-        self.verdict.set_notes([] if err else self.notes)
-        ref = getattr(self, "ref_result", None)
-        for k, row in self.rows.items():
-            if not ref:
-                continue
-            a, b = ref.get(k), result.get(k) if result else None
-            row.ref.setText(fmt(a, is_tr()))
-            changed = isinstance(a, (int, float)) and isinstance(b, (int, float)) and not math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
-            changed |= not isinstance(a, (int, float)) and fmt(a, is_tr()) != fmt(b, is_tr())
-            row.value.setProperty("changed", bool(changed))
-            row.value.style().unpolish(row.value)
-            row.value.style().polish(row.value)
-        for k, lb in self.vals.items():
-            lb.setText(fmt(result.get(k), is_tr()) if result else "—")
-            self.rows[k].raw = result.get(k) if result else None
-            self.rows[k].fit_value()
-        for k, lb in self.f_vals.items():
-            o = _defn(self.calc, k)
-            lb.setText(f"= {self.calc.show(k, result.get(k), is_tr())}" if result else "")
-
-    def set_sel(self, key):
-        if key:
-            self.open_group_of(key)
-        for k, row in self.rows.items():
-            row.set_sel(k == key)
-        for k, lb in self.in_labels.items():
-            on = k == key
-            if lb.property("sel") != on:
-                lb.setProperty("sel", on)
-                lb.style().unpolish(lb)
-                lb.style().polish(lb)
-        if key in self.rows:
-            sc = self.stack.widget(0)
-            if isinstance(sc, QScrollArea):
-                sc.ensureWidgetVisible(self.rows[key], 0, 40)
-
-
-# ------------------------------------------------------------------ ana pencere
-class MainWindow(QMainWindow):
+class MainWindow(LinksMixin, QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("temir kapıg")
@@ -791,6 +38,9 @@ class MainWindow(QMainWindow):
         self.hist, self.hist_i = [], -1
         self.file, self.dirty, self.note = None, False, ""
         self.pins = {}                    # hesap -> sabitlenen girdiler (karşılaştırma)
+        units.install()                   # sonuçlar seçilen gösterim biriminde (Calc.show: çizim, ağaç, rapor)
+        self.links = links.clean(prefs.get("links") or {})    # hesap -> {girdi: [kaynak hesap, çıktı]}
+        self.link_state = {}
         self.undo_stack, self.redo_stack, self._undoing = [], [], False
         self.sec = None
         self._scene_timer = QTimer(self)                  # yazarken 3B sahne her tuşta değil, kısa gecikmeyle kurulur
@@ -842,6 +92,9 @@ class MainWindow(QMainWindow):
         self.inspector.copy_req.connect(self.copy)
         self.inspector.pin_req.connect(self.toggle_pin)
         self.inspector.pdf_req.connect(self.export_pdf)
+        self.inspector.unit_changed.connect(self._units_changed)
+        self.inspector.out_action.connect(self.pick_target)
+        self.inspector.in_menu.connect(self.input_menu)
         self.split.addWidget(self.inspector)
         self.split.setStretchFactor(1, 1)
         self.split.setSizes([270, 700, 340])
@@ -1275,7 +528,13 @@ class MainWindow(QMainWindow):
         saved = (prefs.get("inputs") or {}).get(cid) or {}
         self.values = c.defaults()
         self.values.update(c.coerce(saved))          # bozuk / eski kayıt girdisi atlanır, varsayılan kalır
+        self.link_state = {}
+        if self.links.get(cid):                      # başka hesaptan gelen girdiler: kaynak yeniden hesaplanır
+            lv, _r, self.link_state = links.solve(cid, prefs.get("inputs") or {}, self.links)
+            for k in self.link_state:
+                self.values[k] = lv[k]
         self.inspector.build(c, self.values)
+        self.inspector.mark_links(self.link_state)
         self.canvas.pan = QPointF()
         self.canvas.set_zoom(1.0)
         self.canvas.sel = None
@@ -1393,7 +652,8 @@ class MainWindow(QMainWindow):
 
     def reset(self):
         for i in self.cur.inputs:
-            self.inspector.spins[i.key].setValue(i.default)
+            if i.key not in self.link_state:              # bağlı girdi kaynağından gelir
+                self.inspector.spins[i.key].setValue(i.default)
 
     def copy(self):
         c = self.cur
@@ -1591,6 +851,8 @@ class MainWindow(QMainWindow):
             return
         self.file, self.dirty, self.note, self.pins = None, False, "", {}
         prefs.set("inputs", {})
+        self.links = {}
+        prefs.set("links", {})
         self.undo_stack.clear()
         self.redo_stack.clear()
         cid = self.cur.id
@@ -1611,6 +873,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "temir kapıg", tr(e.pair))
             return False
         prefs.set("inputs", d["inputs"])
+        self.links = links.clean(d.get("links") or {})
+        prefs.set("links", self.links)
         prefs.set("file_dir", os.path.dirname(path))
         self.file, self.dirty, self.note, self.pins = path, False, d["note"], d["pins"]
         self.undo_stack.clear()
@@ -1638,7 +902,8 @@ class MainWindow(QMainWindow):
         return self._write(path)
 
     def _write(self, path):
-        data = project.dump(self.cur.id, prefs.get("inputs") or {}, self.pins, self.note, self.solver.state())
+        data = project.dump(self.cur.id, prefs.get("inputs") or {}, self.pins, self.note, self.solver.state(),
+                            links=self.links)
         try:
             path = project.save(path, data)
         except OSError as e:
@@ -1974,6 +1239,9 @@ class MainWindow(QMainWindow):
         inp = dict(prefs.get("inputs") or {})
         inp[cid] = v
         prefs.set("inputs", inp)
+        lk = {k: src for k, src in (self.links.get(cid) or {}).items() if k not in (values or {})}
+        if lk != (self.links.get(cid) or {}):        # açıkça verilen girdi bağdan önce gelir
+            self._set_links(cid, lk)
         same = self.cur is not None and self.cur.id == cid
         if same:
             self.show_calc(cid, push=False)
@@ -2039,4 +1307,3 @@ class MainWindow(QMainWindow):
 
     def sizeHint(self):
         return QSize(1320, 800)
-

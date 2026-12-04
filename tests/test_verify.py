@@ -58,10 +58,11 @@ def run(check):
             warn.append(msg)
     for w in warn:
         print("UYARI", w)
-    # 0.6 hesaplarının hepsinin (kendi CASES listesini tutan yeni modüller hariç) en az bir örneği var
+    # 0.6 modüllerindeki hesapların hepsinin (kendi CASES listesini tutan yeni modüller hariç) en az bir örneği var;
+    # eski modüle sonradan eklenen hesabın örneği modül dosyasında olabilir (ör. materials.alloy_lib)
     new = {"power", "emach", "electronics", "welds", "fluidpower", "manuf", "heat", "dynamics",       # 0.7
            "cvol", "flight", "ballistics", "fracture", "civil", "hvac", "stats", "numeric", "linalg", "chem", "engine"}  # 0.8
-    have = {k.calc for k in cases.CASES}
+    have = {k.calc for k in calc.CASES}
     old = [c.id for c in calc.CALCS if c.module not in new] + ["plane_wall", "sdof"]
     missing = [cid for cid in old if cid in calc.BY_ID and cid not in have]
     assert not missing, f"doğrulama örneği olmayan hesap: {missing}"

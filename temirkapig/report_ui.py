@@ -8,7 +8,8 @@ from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices, QGuiApplication, QPixmap
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
                              QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
-                             QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget)
+                             QPlainTextEdit, QProgressDialog, QPushButton, QRadioButton, QScrollArea, QVBoxLayout,
+                             QWidget)
 
 from . import calc, report, theme
 from . import project as projfile
@@ -58,6 +59,8 @@ S = {
     "pv_pages": ("{} sayfa", "{} pages"),
     "err": ("Dosya yazılamadı: {}", "Could not write file: {}"),
     "none": ("Rapora girecek hesap seçilmedi", "No calculation selected for the report"),
+    "working": ("Rapor hazırlanıyor…", "Preparing the report…"),
+    "stop": ("Vazgeç", "Cancel"),
     "img_filter": ("Resimler (*.png *.jpg *.jpeg *.bmp)", "Images (*.png *.jpg *.jpeg *.bmp)"),
 }
 
@@ -335,16 +338,32 @@ class ReportDialog(QDialog):
             if hasattr(win, "_mark_dirty"):
                 win._mark_dirty()
 
-    def _report(self):
+    def _progress(self):
+        """Uzun raporda (proje) ilerleme penceresi: report.Report'un adım çağrısı metni yazar, olay döngüsünü döndürür
+        (arayüz donmaz) ve Vazgeç'e basılınca report.Cancelled yükseltir. 0,4 sn'den kısa işlerde görünmez."""
+        dlg = QProgressDialog(_t("working"), _t("stop"), 0, 0, self)
+        dlg.setWindowTitle("temir kapıg")
+        dlg.setWindowModality(Qt.WindowModality.WindowModal)
+        dlg.setMinimumDuration(400)
+        dlg.setAutoReset(False)
+        dlg.setAutoClose(False)
+
+        def step(text=None):
+            if text:
+                dlg.setLabelText(_tr(text) if isinstance(text, tuple) else str(text))
+            dlg.setValue(0)
+            QApplication.processEvents()
+            if dlg.wasCanceled():
+                raise report.Cancelled()
+        dlg.step = step
+        return dlg
+
+    def _report(self, prog=None):
         cids, opts, meta, lang, proj = self.values()
         if not cids:
             QMessageBox.information(self, "temir kapıg", _t("none"))
             return None
-        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            return report.Report(self.win, cids, opts, meta, lang, proj)
-        finally:
-            QGuiApplication.restoreOverrideCursor()
+        return report.Report(self.win, cids, opts, meta, lang, proj, progress=prog.step if prog else None)
 
     def _base_name(self, ext):
         cids, opts, meta, lang, proj = self.values()
@@ -358,34 +377,52 @@ class ReportDialog(QDialog):
 
     # -- eylemler
     def preview(self):
-        rep = self._report()
-        if rep is None:
-            return
-        self._remember()
+        prog = self._progress()
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
+            rep = self._report(prog)
+            if rep is None:
+                return
+            self._remember()
             dpr = self.devicePixelRatioF()
             imgs = rep.page_images(dpi=round(96 * dpr))
+        except report.Cancelled:
+            return
         finally:
             QGuiApplication.restoreOverrideCursor()
+            prog.close()
+            prog.deleteLater()
         PreviewDialog(self, imgs, dpr).exec()
 
     def save_pdf(self):
-        rep = self._report()
-        if rep is None:
+        if not self.values()[0]:
+            QMessageBox.information(self, "temir kapıg", _t("none"))
             return
         path, _ = QFileDialog.getSaveFileName(self, _t("save"), self._base_name(".pdf"), "PDF (*.pdf)")
         if not path:
             return
         self._remember()
+        prog = self._progress()
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
+            rep = self._report(prog)
+            if rep is None:
+                return
             rep.write_pdf(path)
+        except report.Cancelled:
+            try:
+                if os.path.isfile(path):
+                    os.remove(path)            # yarım kalan dosya
+            except OSError:
+                pass
+            return
         except OSError as e:
-            QGuiApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "temir kapıg", _t("err", e.strerror or str(e)))
             return
-        QGuiApplication.restoreOverrideCursor()
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+            prog.close()
+            prog.deleteLater()
         self.saved_path = path
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
         self.accept()

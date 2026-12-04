@@ -1,3 +1,7 @@
+> **Ortak hafıza:** Çalışma tarzı, tasarım zevki ve iş akışı kuralları `C:\Users\yigit\Documents\bilig\AGENTS.md` dosyasında (tek kaynak, tüm hesaplar ve Gemini için).
+> İşe başlarken onu ve `C:\Users\yigit\Documents\bilig\20 Projeler\Uygulamalar\temir kapıg\DEVIR.md` dosyasını oku; kullanıcı "devret" deyince DEVIR.md'nin en üstüne kayıt ekle.
+> Uygulamalar `C:\Users\yigit\OneDrive\Desktop\apps\<ad>` altında.
+
 # temir kapıg — Claude için proje notları
 
 **temir kapıg** (`temirkapig`): tamga ailesinin makine mühendisliği hesap alet çantası. PyQt6, yalnızca Windows 10/11 64-bit.
@@ -17,7 +21,19 @@ temirkapig/window.py     araç çubuğu, solda ders / hesap / parça ağacı, or
                          (girdiler + sonuçlar Calc tanımından kendiliğinden kurulur), altta patlatma / bakış / durum çubuğu.
                          Üç bölüm: Makine / Elektrik Elektronik / Devre (calc.SECTION, calc.modules_in); ağaç yalnız geçerli
                          bölümün modüllerini gösterir, show_calc(cid) gerekirse bölümü değiştirir, bölüm başına son hesap
-                         prefs "sec_last". 3B sahnesi olmayan hesapta (scene3d.has) 2B'ye düşer
+                         prefs "sec_last". 3B sahnesi olmayan hesapta (scene3d.has) 2B'ye düşer. Parçaları:
+temirkapig/inspector.py  sağ panel: Inspector (girdi formu, mark_links), Row (sonuç satırı: gösterim birimi, aktar / bağla
+                         menüsü), Verdict (uygunluk özeti), GroupHead (katlanır bölüm başlığı)
+temirkapig/canvas.py     2B çizim tuvali (Canvas: balonlar, seçme, yakınlaştırma / kaydırma)
+temirkapig/ui_common.py  ortak küçük parçalar: PREFIX, code(c), _label, _icon_btn, _tip, ElideLabel, _defn, _clear
+temirkapig/links_ui.py   LinksMixin (MainWindow karışımı): aktarım / canlı bağ eylemleri, seçme listesi (palette_cmd.PickList)
+temirkapig/units.py      birim tablosu (UNITS: boyut, katsayı, kayma; CHOICES menüleri), convert, split_unit ("5 kN" yazımı,
+                         NumBox._parse), sonuç gösterim birimi tercihi prefs "units" {hesap birimi: gösterim}; install()
+                         calc.base.DISPLAY'i kurar, Calc.show sonuçları gösterim biriminde yazar. Sonuçta sıcaklık çevrilmez
+                         (K çıktısı çoğu kez sıcaklık farkı), girdide çevrilir
+temirkapig/links.py      hesaplar arası canlı bağlar {hedef: {girdi: [kaynak, çıktı]}} (prefs "links", .tmrkpg "links"):
+                         solve() kaynağı kaydedilmiş girdileriyle özyinelemeli çözer, birim çevirir, aralığa çeker; döngü /
+                         derinlik (MAX_DEPTH) denetimi; targets / sources aday listeleri (aynı sembol önce)
 temirkapig/inputs.py     NumBox (ifade yazılır: parse_expr güvenli ayrıştırıcı; tekerlek yalnız odakta, Shift ince / Ctrl kaba),
                          ChoiceBox, etiketi sürükleyerek değer kaydırma; sayı dışı girdiler: TextBox (In.kind "text"),
                          GridBox ("table" / "matrix": Excel'den Ctrl+V, ondalık virgül olur). Hepsi value / setValue /
@@ -63,7 +79,12 @@ temirkapig/project.py    .tmrkpg proje dosyası (JSON: format "temirkapig", vers
                          app.py komut satırındaki dosyayı (çalışan örneğe "open <yol>" ile) açar
 temirkapig/report.py     PDF hesap / proje raporu ve CSV (QTextDocument + QPdfWriter, A4). Sayfalar elle çizilir (üst / alt
                          bilgi, "Sayfa x / y", başlık bloğu, logo); 2B çizim vektör ve her zaman açık (baskı) renklerde;
-                         proje raporu: kapak + içindekiler + özet, her hesap yeni sayfadan. 25 hesapta ≈10 sn
+                         proje raporu: kapak + içindekiler + özet, her hesap yeni sayfadan. 25 hesap (79 sayfa) ≈3 sn:
+                         yalnız başlık taşıma (_keep_with_next) zorunlu sayfa sonlarıyla ayrılan bölüm başına geçiş başına
+                         bir başlık, hepsi tek düzenlemede (her setBlockFormat bütün belgeyi yeniden dizer); proje raporunun
+                         ikinci kurulumu ilkinin kararlarını (_breaks) yeniden kullanır. progress(metin) çağrısı: rapor
+                         penceresi ilerleme + Vazgeç (Cancelled). 3B resim görünüm gizliyken de alınır (viewer3d
+                         _make_current: QOffscreenSurface), GL bağlamı hiç kurulmadıysa 3B geçici gösterilir
 temirkapig/report_ui.py  rapor penceresi: başlık bloğu (prefs "report_meta", tarih hariç), içerik seçenekleri, önizleme, CSV
 temirkapig/overlay.py    2B ve 3B ortak işaretler: numaralı balon, seçili parçanın büyük etiketi, ölçü çizgisi, alt simgeli yazı
 temirkapig/calc/base.py  In / Out / Calc / CalcError / Case, fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ);
@@ -82,6 +103,9 @@ temirkapig/calc/charts.py Moody (Colebrook), demir–sementit (phase_at, room_st
                          JMAK + Scheil, Koistinen–Marburger), psikrometri (Hyland–Wexler). Fe–C ve TTT yigitozsoy.net
                          js/sim/iron-carbon.js, steel-model.js ile aynı; TTT eğrileri temsili
 temirkapig/calc/materials.py, steel_data.py  çelik kütüphanesi (85 malzeme, sitenin lib-steel.js'inden; notlar yalnız Türkçe)
+temirkapig/calc/alloy_data.py  demir dışı ve plastik kütüphanesi (alloy_lib, 30 malzeme): metallerde R_p / R_m / A standardın
+                         ASGARİ değeri, kaynak "src" alanında (EN 485-2, EN 755-2, EN 1706, EN 12163/12164/12449, EN 1982,
+                         ASTM B209 / B348); plastikler kuru 23 °C tipik. Akma göstermeyen plastikte rp = rm (gevrek eğri)
 temirkapig/calc/elements.py "Makine elemanları" (module="elem", EL): basma yayı (DIN EN 13906-1), kama DIN 6885 /
                          kamalı mil ISO 14, sıkı geçme DIN 7190, kaymalı yatak (Ocvirk + Walther), volan (gaz momenti eğrisi),
                          ISO 286 (IT ve temel sapmalar tablodan; K/M/N/P delikte Δ kuralı). Sitenin spring-sim, hub-sim,
@@ -211,7 +235,10 @@ packaging/               build.ps1, temirkapig.spec, installer.iss (AppId {EA819
 
 ## Test
 `python tests/smoke_test.py` (TEMIRKAPIG_DATA_DIR geçici klasöre, QT_QPA_PLATFORM=offscreen). Sonunda bütün calc.CASES'i ve
-alan testlerini (tests/test_<alan>.py içinde run(check); tests/_harness.py) çalıştırır.
+alan testlerini (tests/test_<alan>.py içinde run(check); tests/_harness.py) çalıştırır. Yeni alan testinde
+_harness.sweep(ids): varsayılan + her seçeneğin her değeri için hesap, denetim ve 2B çizim (gizli girdilerin parçası aranmaz).
+Elle denetimler formülü testte yeniden yazar (modülün sonucunu beklenen değer yapma). Modal ileti kutusu açan yol (ör.
+döngülü bağ uyarısı) offscreen testte kilitlenir; o yolu links üzerinden sına.
 Gözle denetim: `python tests/render_views.py <klasör> <hesap ya da modül ...> [--3d] [--light] [--sel anahtar]` PNG yazar.
 offscreen'de ana pencere gösterildikten sonra `app.processEvents()` çöker (3B görünüm); olay döngüsü gereken test pencereden önce.
 Ekran dışı 2B çizim görüntüsü için `QT_QPA_PLATFORM=windows` kullan (offscreen'de yazı tipi yok, metin kutu çıkar).

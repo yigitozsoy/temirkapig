@@ -788,6 +788,8 @@ def radiation(ctx):
     P["hr"] = (px - 4, 146, px - 40, 176)
     if geo != 4:
         P["Q0"] = (px + 160, 180, px + 220, 160)
+    else:                                       # küçük cisimde kalkan yok: Q̇₀ = Q̇, balon Q̇ satırını gösterir
+        P["Q0"] = (px + 170, 90, px + 230, 64)
     for k, (ax, ay, bx, by) in P.items():
         ctx.part(k, ax, ay, bx, by)
 

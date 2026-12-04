@@ -561,7 +561,113 @@ def _beam_cant(v, r):
     return _beam(v, r)
 
 
+# ------------------------------------------------------------------ 0.8: ders hesaplarına eklenen denetimler
+def _sdof(v, r):
+    n = Notes()
+    z = r["zeta"]
+    if z >= 1:
+        n.add(OK, "ζ = {} ≥ 1: salınım yok, rezonans büyütmesi oluşmaz", "ζ = {} ≥ 1: no oscillation, no resonant amplification", z)
+    else:
+        Q = 1 / (2 * z) if z > 0 else float("inf")
+        if z < 0.02:
+            n.add(WARN, "Çok az sönüm (ζ = {}): rezonansta büyütme Q ≈ {}; uyarı frekansını fₙ = {} Hz'den uzak tutun",
+                  "Very low damping (ζ = {}): resonant amplification Q ≈ {}; keep excitation away from fₙ = {} Hz",
+                  z, Q, r["fn"])
+        else:
+            n.add(OK, "Sönüm oranı ζ = {}, rezonans büyütmesi Q ≈ {}", "Damping ratio ζ = {}, resonant amplification Q ≈ {}", z, Q)
+        n.add(OK, "Rezonanstan kaçınma: uyarı frekansı < {} Hz ya da > {} Hz (0,7·fₙ … 1,4·fₙ dışı)",
+              "Avoid resonance: excitation < {} Hz or > {} Hz (outside 0.7·fₙ … 1.4·fₙ)", 0.7 * r["fn"], 1.4 * r["fn"])
+    return n
+
+
+def _plane_wall(v, r):
+    n = Notes()
+    hot = max(v["t1"], v["t2"])
+    if v["t1"] == v["t2"]:
+        n.add(WARN, "Yüzey sıcaklıkları eşit: ısı akışı yok", "Surface temperatures equal: no heat flow")
+    if hot > 60:
+        n.add(WARN, "Sıcak yüzey {} °C > 60 °C: dokunma ile yanık riski (EN ISO 13732-1), yalıtım ya da koruma gerekir",
+              "Hot surface {} °C > 60 °C: burn risk on contact (EN ISO 13732-1), insulate or guard", hot)
+    else:
+        n.add(OK, "En sıcak yüzey {} °C ≤ 60 °C (dokunma güvenliği)", "Hottest surface {} °C ≤ 60 °C (touch safety)", hot)
+    return n
+
+
+def _iso286(v, r):
+    n = Notes()
+    kind = r["kind"][1]
+    if kind == "transition fit":
+        n.add(WARN, "Ara geçme: parça çiftine göre boşluk (S_maks = {} µm) ya da sıkılık (S_min = {} µm) oluşabilir; "
+                    "konumlandırma için uygun, moment iletimi için kama ya da sıkı geçme kullanın",
+              "Transition fit: clearance (S_max = {} µm) or interference (S_min = {} µm) may occur; fine for location, "
+              "use a key or interference fit to transmit torque", r["Smax"], r["Smin"])
+    elif kind == "interference fit":
+        n.add(OK, "Sıkı geçme: pres ya da ısıl montaj gerekir; zorlanmayı sıkı geçme hesabıyla (DIN 7190) denetleyin",
+              "Interference fit: press or shrink assembly; check stresses with the press-fit calculation (DIN 7190)")
+    else:
+        n.add(OK, "Boşluklu geçme: S_min = {} µm ≥ 0", "Clearance fit: S_min = {} µm ≥ 0", r["Smin"])
+        if r["Sth"] < 0:
+            n.add(BAD, "Çalışma sıcaklığında ortalama boşluk {} µm < 0: geçme sıkışır", "Mean clearance at temperature {} µm < 0: "
+                  "the fit seizes", r["Sth"])
+        elif abs(r["Sth"] - r["Sm"]) > 0.5 * max(abs(r["Sm"]), 1):
+            n.add(WARN, "Sıcaklık farkı boşluğu belirgin değiştiriyor: {} → {} µm", "Temperature changes the clearance "
+                  "markedly: {} → {} µm", r["Sm"], r["Sth"])
+    return n
+
+
+def _moody(v, r):
+    n = Notes()
+    Re, eD = v["Re"], v["eD"]
+    if 2300 < Re < 4000:
+        n.add(WARN, "Re = {}: laminer–türbülanslı geçiş bölgesi, f belirsiz (±%40); tasarımda türbülanslı değeri kullanın",
+              "Re = {}: laminar–turbulent transition, f uncertain (±40 %); design with the turbulent value", Re)
+    elif Re <= 2300:
+        n.add(OK, "Re = {} ≤ 2300: laminer akış, f = 64/Re", "Re = {} ≤ 2300: laminar flow, f = 64/Re", Re)
+    else:
+        n.add(OK, "Re = {} ≥ 4000: türbülanslı akış, Colebrook geçerli", "Re = {} ≥ 4000: turbulent flow, Colebrook valid", Re)
+    if eD > 0.05:
+        n.add(WARN, "ε/D = {} > 0,05: Colebrook / Moody aralığı dışında", "ε/D = {} > 0.05: outside the Colebrook / Moody range", eD)
+    return n
+
+
+def _psychro(v, r):
+    n = Notes()
+    t, rh = v["t"], v["rh"]
+    if 20 <= t <= 26 and 30 <= rh <= 60:
+        n.add(OK, "{} °C, %{} bağıl nem: ofis konfor aralığında (EN 16798-1 / ASHRAE 55 özeti)",
+              "{} °C, {} % RH: within office comfort range (EN 16798-1 / ASHRAE 55 summary)", t, rh)
+    else:
+        n.add(WARN, "{} °C, %{} bağıl nem: konfor aralığı dışında (≈ 20–26 °C, %30–60)",
+              "{} °C, {} % RH: outside the comfort range (≈ 20–26 °C, 30–60 %)", t, rh)
+    if rh > 70:
+        n.add(WARN, "Bağıl nem %{} > 70: soğuk yüzeylerde yoğuşma ve küf riski (çiğ noktası {} °C)",
+              "Relative humidity {} % > 70: condensation and mould risk on cold surfaces (dew point {} °C)", rh, r["tdp"])
+    return n
+
+
+def _alloy_lib(v, r):
+    n = Notes()
+    m = r["m"]
+    if m["cat"] == "pl":
+        if v["S"] < 3:
+            n.add(WARN, "Plastik: değerler kısa süreli çekme deneyinden; sürünme nedeniyle sürekli yükte S ≥ 3 (σ ≲ %30 R_m) "
+                        "alın, sıcaklık ve nem dayanımı ayrıca düşürür",
+                  "Plastic: short-term tensile values; because of creep use S ≥ 3 (σ ≲ 30 % R_m) for sustained load, "
+                  "temperature and moisture lower strength further")
+        else:
+            n.add(OK, "Plastik için emniyet katsayısı S = {} ≥ 3", "Safety factor for plastic S = {} ≥ 3", v["S"])
+    elif m["cat"] == "al" and m["weld"] != "yok":
+        n.add(OK, "Kaynaklı alüminyumda ısıdan etkilenen bölge dayanımı düşer (EN 1999-1-1, ρ_haz ≈ 0,5–0,65 yaşlandırılmış "
+                  "alaşımlarda)", "Welded aluminium loses strength in the heat-affected zone (EN 1999-1-1, ρ_haz ≈ 0.5–0.65 "
+                  "for aged alloys)")
+    if m["weld"] == "yok":
+        n.add(WARN, "Ergitme kaynağına uygun değil: mekanik bağlantı ya da yapıştırma kullanın",
+              "Not suitable for fusion welding: use mechanical fastening or bonding")
+    return n
+
+
 CHECKS = {
+    "sdof": _sdof, "plane_wall": _plane_wall, "alloy_lib": _alloy_lib, "iso286": _iso286, "moody": _moody, "psychro": _psychro,
     "rankine": _rankine, "otto_diesel": _otto, "brayton": _brayton,
     "pipe_loss": _pipe, "pump_euler": _pump_euler, "pump_point": _pump_point, "pump_nq": _pump_nq, "pelton": _pelton,
     "spur_pair": _spur, "helical_pair": _helical, "bevel_pair": _bevel, "planetary": _planet, "reducer": _reducer,

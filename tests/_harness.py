@@ -58,6 +58,54 @@ def run_cases(cases=None, quiet=False):
     return bad
 
 
+def sweep(ids, nan_ok=()):
+    """Her hesapta varsayılan + her seçmeli girdinin her seçeneği: hesap (sayı çıktılar sonlu; nan_ok'takiler nan
+    olabilir), uygunluk denetimleri ve 2B çizim (her numaralı parça çizimde). Varsayılan girdi hata vermemeli; bir
+    seçenek öteki varsayılanlarla anlamsızsa (CalcError) atlanır. Çalışan seçenek sayısını döndürür."""
+    from PyQt6.QtGui import QImage, QPainter
+    from PyQt6.QtWidgets import QApplication
+    from temirkapig import calc, diagrams, theme
+    from temirkapig.calc import checks
+    from temirkapig.calc.base import CalcError
+    app = QApplication.instance() or QApplication(sys.argv)       # noqa: F841
+    cols = theme.canvas_colors()
+    n = 0
+    for cid in ids:
+        c = calc.BY_ID[cid]
+        variants = [{}]
+        for i in c.inputs:
+            variants += [{i.key: val} for val, _lab in i.choices]
+        for var in variants:
+            v = dict(c.defaults(), **var)
+            try:
+                r = c.run(v)
+            except CalcError:
+                assert var, f"{cid}: varsayılan girdide hata"
+                continue                        # seçenek varsayılan diğer girdilerle uyumsuz (ör. kutup sayısı)
+            for o in c.outputs:
+                x = r.get(o.key)
+                ok = isinstance(x, (tuple, str)) or (isinstance(x, (int, float)) and
+                                                     (math.isfinite(x) or (x != x and o.key in nan_ok)))
+                assert ok, (cid, var, o.key, x)
+            for lv, msg in checks.run(c, v, r):
+                assert lv in (checks.OK, checks.WARN, checks.BAD) and len(msg) == 2, (cid, msg)
+            if cid in diagrams.DIAGRAMS:
+                fn, keys = diagrams.DIAGRAMS[cid]
+                img = QImage(500, 310, QImage.Format.Format_ARGB32)
+                p = QPainter(img)
+                p.scale(0.5, 0.5)
+                ctx = diagrams.Ctx(p, c, v, r, keys[0], {"dims": True, "axes": True}, cols, True)
+                try:
+                    fn(ctx)
+                finally:
+                    p.end()
+                hidden = {i.key for i in c.inputs if i.show is not None and not i.show(v)}
+                missing = [k for k in keys if k not in ctx.parts and k not in hidden]
+                assert not missing, f"{cid} {var}: çizimde olmayan {missing}"
+            n += 1
+    return n
+
+
 def area_tests():
     """tests/test_*.py modülleri (ad sırasıyla)."""
     out = []

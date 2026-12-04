@@ -25,6 +25,10 @@ durumu yan yana karşılaştırabilir, hesabı çizimi ve formülleriyle PDF rap
 - **Kullanım:** Ctrl+K komut paleti (hesap, parça ve eylem arar; Türkçe harf duyarsız), F1 kısayol listesi. Girdi
   kutusuna ifade yazılabilir (`pi*20^2/4`), etiketi sürükleyerek değer kaydırılır; fare tekerleği yalnız odaktaki
   kutuyu değiştirir. Sonuç, ağaç ve görünümde sağ tık menüleri.
+- **Birimler:** girdiye başka birimle yazılabilir (`5 kN`, `20 hp`, `2,5 cm`); sonuca sağ tık > *Gösterim birimi* ile
+  sonuç (rapor ve kopya dahil) istenen birimde gösterilir.
+- **Hesaplar arası bağ:** sonuca sağ tık > *Değeri başka hesaba aktar* ya da *Başka hesabın girdisine bağla*; bağlı girdi
+  kaynak değiştikçe güncellenir, proje dosyasında saklanır.
 
 tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ayarlanır.
 
@@ -100,6 +104,7 @@ tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ay
 | | TTT ve CCT diyagramı (su / yağ / hava / fırın, izotermal; mikroyapı, sertlik, kritik soğuma hızı) |
 | | Psikrometrik diyagram (özgül nem, entalpi, çiğ noktası, yaş termometre) |
 | Malzemeler | Çelik kütüphanesi (85 çelik ve dökme demir: dayanım, uzama, sertlik, fiziksel özellikler, kaynak / korozyon) |
+| | Alüminyum, bakır, titanyum ve plastik (30 malzeme: standart asgari dayanımlar ve kaynakları, R_m–ρ haritası, σ–ε) |
 | Elektrik tesisatı ve güç | Kablo kesiti ve gerilim düşümü (akım taşıma, düzeltme katsayıları, koruma) |
 | | Reaktif güç kompanzasyonu (kondansatör gücü, kademeler) |
 | | AG kısa devre akımı (trafo + kablo empedansı, darbe akımı, faz–PE akımı, ani açma) |

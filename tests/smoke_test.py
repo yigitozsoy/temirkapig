@@ -441,7 +441,7 @@ def strength(check):
     assert path.endswith(project.EXT)
     back = project.load(path)
     assert back == {"calc": "beam", "inputs": {"beam": {"L": 4.0}}, "pins": {"beam": {"L": 3.0}}, "note": "not",
-                    "solver": None}, back
+                    "solver": None, "links": {}}, back
     bad = os.path.join(d, "yabanci.tmrkpg")
     open(bad, "w", encoding="utf-8").write("{}")
     try:

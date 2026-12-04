@@ -1,6 +1,6 @@
 # temir kapıg — Test prosedürü
 
-Sürüm 0.7 · belge tarihi 01.12.2026 · 40 prosedür, 293 adım
+Sürüm 0.7 · belge tarihi 04.12.2026 · 57 prosedür, 426 adım
 
 Bu belge `python -m temirkapig.procedures --md docs/TEST_PROSEDURU.md` ile üretilir; elle düzenlemeyin. Aynı prosedürler uygulamada Doğrulama penceresinin “Test prosedürleri” sekmesinde adım adım işaretlenebilir (F9).
 
@@ -36,8 +36,17 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | TP-18 | VS Code bağlantısı | 3 | |
 | TP-19 | MCP sunucusu (Claude bağlantısı) | 6 | |
 | TP-20 | Doğrulama penceresi | 8 | |
+| TP-21 | Birimli girdi ve sonuç gösterim birimi | 8 | |
+| TP-22 | Hesaplar arası aktarım ve canlı bağ | 7 | |
+| TP-23 | Denklem çözücü | 6 | |
+| TP-24 | Matematik bölümü | 4 | |
+| TP-25 | Malzeme kütüphaneleri | 5 | |
+| TP-26 | Büyük proje raporu | 4 | |
 | HD-THERMO | Hesap doğrulama: Termodinamik | 13 | |
+| HD-CHEM | Hesap doğrulama: Kimya ve yanma | 8 | |
+| HD-ENGINE | Hesap doğrulama: Motorlar ve itki | 8 | |
 | HD-FLUIDS | Hesap doğrulama: Akışkanlar mekaniği | 7 | |
+| HD-CVOL | Hesap doğrulama: Kontrol hacmi | 12 | |
 | HD-TURBO | Hesap doğrulama: Pompa ve türbinler | 6 | |
 | HD-FLUIDPOWER | Hesap doğrulama: Hidrolik ve pnömatik | 11 | |
 | HD-GEARS | Hesap doğrulama: Dişliler | 11 | |
@@ -48,14 +57,22 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | HD-ELEM | Hesap doğrulama: Makine elemanları | 10 | |
 | HD-MECH | Hesap doğrulama: Mekanizmalar | 4 | |
 | HD-DYNAMICS | Hesap doğrulama: Makine dinamiği | 7 | |
+| HD-FLIGHT | Hesap doğrulama: Uçuş mekaniği | 9 | |
+| HD-BALLISTICS | Hesap doğrulama: Dış balistik | 5 | |
 | HD-STRENGTH | Hesap doğrulama: Mukavemet | 11 | |
+| HD-FRACTURE | Hesap doğrulama: Kırılma mekaniği | 11 | |
+| HD-CIVIL | Hesap doğrulama: Betonarme ve yapı malzemeleri | 15 | |
 | HD-HEAT | Hesap doğrulama: Isı transferi | 15 | |
+| HD-HVAC | Hesap doğrulama: Isıtma, soğutma ve klima | 14 | |
 | HD-MANUF | Hesap doğrulama: İmalat | 9 | |
 | HD-CHARTS | Hesap doğrulama: Diyagramlar | 7 | |
-| HD-MAT | Hesap doğrulama: Malzemeler | 4 | |
+| HD-MAT | Hesap doğrulama: Malzemeler | 8 | |
 | HD-POWER | Hesap doğrulama: Elektrik tesisatı ve güç | 16 | |
 | HD-EMACH | Hesap doğrulama: Elektrik makineleri | 6 | |
 | HD-ELECTRONICS | Hesap doğrulama: Elektronik devreler | 21 | |
+| HD-STATS | Hesap doğrulama: Ölçme ve veri değerlendirme | 4 | |
+| HD-NUMERIC | Hesap doğrulama: Sayısal analiz | 5 | |
+| HD-LINALG | Hesap doğrulama: Lineer cebir | 4 | |
 
 ## TP-01 · Kurulum ve ilk açılış
 
@@ -85,7 +102,7 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 4 | Ctrl+K ile komut paletini aç, “rankine” yaz, Enter'a bas. | Palet kapanır, Rankine çevrimi açılır. | | |
 | 5 | Ctrl+K ile paleti aç, bir eylem (ör. “tema”) ara ve çalıştır. | Eylem çalışır; palette son kullanılanlar üstte görünür. | | |
 | 6 | Alt+Left ve Alt+Right ile önceki / sonraki hesaba git. | Ziyaret sırasıyla geri ve ileri gidilir. | | |
-| 7 | Ctrl+1, Ctrl+2, Ctrl+3 ile bölümler arasında geç. | Makine, Elektrik Elektronik ve Devre bölümleri açılır; her bölümde kendi dersleri görünür. | | |
+| 7 | Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, Ctrl+5 ile bölümler arasında geç. | Makine, Elektrik Elektronik, Matematik ve Bilgisayar, Denklem çözücü ve Devre açılır; hesap bölümlerinde yalnız kendi dersleri görünür. | | |
 | 8 | F1 ile kısayol listesini aç. | Kısayollar gruplu listelenir; listede olan kısayollar çalışır. | | |
 
 ## TP-03 · Girdi girme, sınırlar, ifadeler, birimler
@@ -258,7 +275,7 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 
 | # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
 |---|---|---|---|---|
-| 1 | Ctrl+3 ile Devre bölümüne geç. | Devre düzenleyici yüklenir; tema uygulamayla aynı. | | |
+| 1 | Ctrl+5 ile Devre bölümüne geç. | Devre düzenleyici yüklenir; tema uygulamayla aynı. | | |
 | 2 | Bir LED, direnç ve Arduino yerleştir, kabloları bağla. | Parçalar yerleşir, bağlantılar çizilir. | | |
 | 3 | Örnek “blink” kodunu yaz, Simülasyon'a bas. | LED simülasyonda yanıp söner. | | |
 | 4 | Uygulamayı kapatıp aç, Devre bölümüne dön. | Devre ve kod aynen geri gelir. | | |
@@ -331,6 +348,88 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 7 | Pencereyi kapatıp yeniden aç. | Son test turu, notlar ve durumlar aynen yüklenir. | | |
 | 8 | “Test kaydı (PDF)” al. | Bütün adımlar, durumlar, notlar, özet ve imza alanı var. | | |
 
+## TP-21 · Birimli girdi ve sonuç gösterim birimi
+
+**Amaç:** Girdiye başka birimle değer yazılabildiğini ve sonuçların seçilen birimde gösterildiğini doğrulamak.  
+**Ön koşul:** Mil yorulması hesabı açık, girdiler varsayılan.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | Güç girdisine “20 hp” yaz, Enter. | Değer 14,91 kW olur (birim alanın birimine çevrilir). | | |
+| 2 | Bir uzunluk girdisine “2,5 cm” yaz; sonra “3 kg” yaz. | İlki 25 mm olur; uyumsuz birim kabul edilmez, kutu eski değerde kalır. | | |
+| 3 | Girdi kutusunun üstünde bekle. | İpucunda yazılabilecek birimler listelenir. | | |
+| 4 | Döndürme momenti sonucuna sağ tıkla > Gösterim birimi > kN·m. | Sonuç kN·m ile yazılır; çizimdeki etiket de aynı birimde. | | |
+| 5 | Başka bir hesapta N·m birimli bir sonuca bak (ör. kama). | O da kN·m gösterilir (tercih birim başınadır). | | |
+| 6 | Rapor al (Ctrl+P) ve sonuçları kopyala (Ctrl+Shift+C). | Rapor, CSV ve kopyada aynı gösterim birimi kullanılır. | | |
+| 7 | Sıcaklık birimli bir sonuca sağ tıkla (ör. Rankine). | Gösterim birimi menüsü yok (sıcaklık farkı karışmasın). | | |
+| 8 | Menüden “(hesap birimi)”ni seç. | Sonuç yeniden N·m ile gösterilir. | | |
+
+## TP-22 · Hesaplar arası aktarım ve canlı bağ
+
+**Amaç:** Bir hesabın sonucunun başka hesabın girdisine aktarıldığını / bağlandığını doğrulamak.  
+**Ön koşul:** Mil yorulması hesabı açık.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | Döndürme momenti sonucuna sağ tıkla > “Değeri başka hesaba aktar…”, listede “Kama” › T'yi seç. | Kama hesabı açılır; T girdisi aynı değeri alır, girdi elle değiştirilebilir kalır; kısa bildirim görünür. | | |
+| 2 | Mile dön, aynı sonuçta “Başka hesabın girdisine bağla…” ile kamanın T girdisine bağla. | Kamada T girdisi kilitlenir, etiketinde bağ simgesi, ipucunda kaynak yazar. | | |
+| 3 | Milde gücü iki katına çıkar, sonra kamayı aç. | Kamada T de iki katına çıkmış, sonuçlar güncel. | | |
+| 4 | Kamada T etiketine sağ tıkla > “Kaynak hesaba git”. | Mil hesabı açılır, T sonucu seçili. | | |
+| 5 | Kaynağı hedefe bağlamaya çalış (döngü kur). | Uyarı çıkar, bağ kurulmaz. | | |
+| 6 | Projeyi kaydet (Ctrl+S), kapat, yeniden aç. | Bağ korunur; proje raporunda girdinin yanında “← kaynak” yazar. | | |
+| 7 | Kamada T etiketine sağ tıkla > “Bağı kaldır”. | Girdi yeniden elle değiştirilebilir, son değer kalır. | | |
+
+## TP-23 · Denklem çözücü
+
+**Amaç:** Denklem takımlarının yazarken çözüldüğünü, birim ve parametrik taramanın çalıştığını doğrulamak.  
+**Ön koşul:** Uygulama açık.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | Ctrl+4 ile Denklem çözücüye geç; “x + y = 10” ve “x - y = 2” yaz. | Sonuç sekmesinde x = 6, y = 4. | | |
+| 2 | Bir satırı bozuk yaz (ör. “x + = 3”). | Hata satır numarasıyla gösterilir; uygulama çökmez. | | |
+| 3 | Örnekler > “Doğrusal olmayan takım”ı yükle; Değişkenler sekmesinde tahmini değiştir. | Takım çözülür; başka tahminle öteki kök bulunabilir. | | |
+| 4 | Su buharı işlevi kullan: “h = h_PT(1000, 200)”. | h ≈ 2828 kJ/kg (1 MPa, 200 °C kızgın buhar); birim kendiliğinden gelir. | | |
+| 5 | Parametrik sekmesinde bir değişkeni 10 adımda tara. | Tablo ve grafik dolar. | | |
+| 6 | Projeyi kaydedip yeniden aç. | Denklemler, tahminler ve tarama ayarları korunur. | | |
+
+## TP-24 · Matematik bölümü
+
+**Amaç:** İstatistik, sayısal yöntem ve doğrusal cebir hesaplarının tablo girdileriyle çalıştığını doğrulamak.  
+**Ön koşul:** Uygulama açık.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | Ctrl+3 ile Matematik ve Bilgisayar bölümüne geç; Ölçüm serisi ve Chauvenet'i aç. | Ortalama, standart sapma ve atılan aykırı değer gösterilir. | | |
+| 2 | Excel'den iki sütun kopyalayıp tabloya Ctrl+V ile yapıştır. | Satırlar eklenir, ondalık nokta virgüle çevrilir, sonuçlar güncellenir. | | |
+| 3 | Doğrusal denklem takımında matrisi değiştir. | x çözümü ve kalıntı gösterilir; tekil matriste anlaşılır hata. | | |
+| 4 | Sayısal integralde f(x) alanına “sin(x)” yaz, a = 0, b = pi. | Sonuç 2'ye çok yakın. | | |
+
+## TP-25 · Malzeme kütüphaneleri
+
+**Amaç:** Çelik ve demir dışı / plastik kütüphanelerinin değer ve notlarını doğrulamak.  
+**Ön koşul:** Malzeme dersi açık.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Alüminyum, bakır, titanyum ve plastik”i aç, EN AW-6082 T6'yı seç. | R_p0,2 250, R_m 290 MPa; kaynak olarak EN 755-2 yazar. | | |
+| 2 | Çizimi incele. | Solda R_m – yoğunluk (log–log) dağılımı, çelikler gri; sağda σ–ε eğrisi ve σ_em çizgisi. | | |
+| 3 | PA6'yı seç, emniyet katsayısını 1,5 bırak. | Uygunlukta sürünme uyarısı (S ≥ 3 önerisi) çıkar. | | |
+| 4 | EN AW-7075'i seç. | Ergitme kaynağına uygun değil uyarısı çıkar. | | |
+| 5 | Çelik kütüphanesinde C45'i seç. | Değerler ve notlar önceki sürümle aynı. | | |
+
+## TP-26 · Büyük proje raporu
+
+**Amaç:** Çok hesaplı projede raporun donmadan, ilerleme göstererek ve vazgeçilebilir biçimde üretildiğini doğrulamak.  
+**Ön koşul:** En az 20 hesabı olan bir proje açık.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | Ctrl+Shift+P ile proje raporu penceresini aç, “PDF olarak kaydet”. | İlerleme penceresi adımları (3B görünümler, sayfalar, sayfa x / y) gösterir; pencere donmaz. | | |
+| 2 | Yeniden başlat, yarıda “Vazgeç”e bas. | İşlem durur, yarım PDF bırakılmaz. | | |
+| 3 | 2B kipteyken 3B görünümü olan bir hesabı (ör. dişli) rapora al. | 3B resim raporda var; ekran 3B'ye geçip titremez. | | |
+| 4 | Raporda başlıkları incele. | Hiçbir başlık sayfa sonunda yalnız kalmaz; içindekiler sayfa numaraları doğru. | | |
+
 ## HD-THERMO · Hesap doğrulama: Termodinamik
 
 **Amaç:** Termodinamik hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
@@ -352,6 +451,38 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 12 | “Brayton çevrimi (gaz türbini)” hesabını aç (Termodinamik). Örnek: Kayıplı Brayton, η_K = 0,80, η_T = 0,85. Şu girdileri gir: r_p = 8; T₁ = 26,85 °C; T₃ = 1026,85 °C; η_K = 0,8; η_T = 0,85; ε_r = 0; k = 1,4; c_p = 1,005 kJ/(kg·K); P_net = 5 MW; diğerleri varsayılan. | T₂ = 331,14 °C; T₄ = 531,86 °C; w_K = 305,81 kJ/kg; w_T = 497,46 kJ/kg; w_net = 191,65 kJ/kg; η = 0,27411 (± %0,5). Kaynak: Çengel & Boles, Örnek 9-6 verileri, sabit özgül ısıyla elle hesap | | |
 | 13 | “Brayton çevrimi (gaz türbini)” hesabını aç (Termodinamik). Örnek: Rejeneratörlü Brayton, ε_r = 0,80. Şu girdileri gir: r_p = 8; T₁ = 26,85 °C; T₃ = 1026,85 °C; η_K = 0,8; η_T = 0,85; ε_r = 0,8; k = 1,4; c_p = 1,005 kJ/(kg·K); P_net = 5 MW; diğerleri varsayılan. | q_g = 537,81 kJ/kg; η = 0,35635; ṁ = 26,089 kg/s (± %0,5). Kaynak: Çengel & Boles, Örnek 9-7 verileri, sabit özgül ısıyla elle hesap | | |
 
+## HD-CHEM · Hesap doğrulama: Kimya ve yanma
+
+**Amaç:** Kimya ve yanma hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Yanma denklemi ve baca gazı” hesabını aç (Kimya ve yanma). Örnek: Metan, stokiyometrik, kuru hava. Şu girdileri gir: Yakıt = Metan; Hava miktarı = λ (hava fazlalık katsayısı); λ = 1; φ = 0 %; diğerleri varsayılan. | (H/Y)_st = 17,12 kg/kg; CO₂,maks = 11,737 %; x_H2O = 19,011 %; H_u = 50,016 MJ/kg; H_o = 55,528 MJ/kg; T_çiğ = 59,26 °C (± %0,3). Kaynak: Turns, An Introduction to Combustion, Tablo B.1 (CH₄: H_u 50 016, H_o 55 528 kJ/kg, (A/F)st 17,1); elle: CO₂,maks = 1/(1 + 7,52), x_H2O = 2/10,52, p_H2O = 19,26 kPa; Çengel Tablo A-4 (55 °C 15,763, 60 °C 19,947 kPa) logaritmik aradeğer → 59,26 °C | | |
+| 2 | “Yanma denklemi ve baca gazı” hesabını aç (Kimya ve yanma). Örnek: Propan, %50 hava fazlası. Şu girdileri gir: Yakıt = Propan; Hava miktarı = λ (hava fazlalık katsayısı); λ = 1,5; φ = 0 %; diğerleri varsayılan. | (H/Y)_st = 15,571 kg/kg; H/Y = 23,357 kg/kg; O₂,k = 7,418 %; H_u = 46,357 MJ/kg (± %0,3). Kaynak: Turns Tablo B.1 (C₃H₈ H_u 46 357 kJ/kg); elle: C₃H₈ + 7,5(O₂ + 3,76 N₂) → 3 CO₂ + 4 H₂O + 2,5 O₂ + 28,2 N₂; (H/Y)st = 5·4,76·28,851/44,097; O₂,k = 2,5/33,7 | | |
+| 3 | “Yanma denklemi ve baca gazı” hesabını aç (Kimya ve yanma). Örnek: Hidrojen. Şu girdileri gir: Yakıt = Hidrojen; Hava miktarı = λ (hava fazlalık katsayısı); λ = 1; φ = 0 %; diğerleri varsayılan. | (H/Y)_st = 34,06 kg/kg; H_u = 119,95 MJ/kg; H_o = 141,78 MJ/kg (± %0,3). Kaynak: Turns Tablo B.1 (H₂: H_u 119 950, H_o 141 780 kJ/kg); elle: (H/Y)st = 0,5·4,76·28,851/2,016 | | |
+| 4 | “Yanma denklemi ve baca gazı” hesabını aç (Kimya ve yanma). Örnek: O₂ ölçümünden λ (metan, %3 O₂). Şu girdileri gir: Yakıt = Metan; Hava miktarı = Ölçülen O₂ (kuru); O₂ = 3 %; φ = 0 %; diğerleri varsayılan. | λ = 1,1491; CO₂,k = 10,061 % (± %0,2). Kaynak: Elle: kuru gaz 1 + 7,52λ + 2(λ − 1) = 9,52λ − 1; 2(λ − 1)/(9,52λ − 1) = 0,03 → λ = 1,97/1,7108; CO₂,k = 1/(9,52λ − 1) | | |
+| 5 | “Adyabatik alev sıcaklığı” hesabını aç (Kimya ve yanma). Örnek: Metan / hava, λ = 1, 298 K, 1 atm. Şu girdileri gir: Yakıt = Metan; λ = 1; T_yakıt = 25 °C; T_hava = 25 °C; φ = 0 %; P = 101,325 kPa; diğerleri varsayılan. | T_ad = 2226 K (± %0,3). Kaynak: Turns, Tablo B.1: CH₄ adyabatik alev sıcaklığı 2226 K (denge) | | |
+| 6 | “Adyabatik alev sıcaklığı” hesabını aç (Kimya ve yanma). Örnek: Propan / hava, λ = 1. Şu girdileri gir: Yakıt = Propan; λ = 1; T_yakıt = 25 °C; T_hava = 25 °C; φ = 0 %; P = 101,325 kPa; diğerleri varsayılan. | T_ad = 2267 K (± %0,3). Kaynak: Turns, Tablo B.1: C₃H₈ 2267 K | | |
+| 7 | “Adyabatik alev sıcaklığı” hesabını aç (Kimya ve yanma). Örnek: Hidrojen / hava, λ = 1. Şu girdileri gir: Yakıt = Hidrojen; λ = 1; T_yakıt = 25 °C; T_hava = 25 °C; φ = 0 %; P = 101,325 kPa; diğerleri varsayılan. | T_ad = 2383 K (± %0,3). Kaynak: Turns, Tablo B.1: H₂ 2383 K | | |
+| 8 | “Kazan verimi (baca gazı analizi)” hesabını aç (Kimya ve yanma). Örnek: Doğal gaz kazanı, Siegert. Şu girdileri gir: Yakıt = Doğal gaz (tipik); Hava miktarı = Ölçülen O₂ (kuru); O₂ = 3 %; T_bg = 180 °C; CO = 0 ppm; q_y = 0 %; T_hava = 20 °C; φ = 0 %; diğerleri varsayılan. | q_A,S = 7,3067 % (± %0,2). Kaynak: Elle, 1. BImSchV doğal gaz katsayıları A₂ = 0,66, B = 0,009: (180 − 20)·(0,66/18 + 0,009) = 7,307 | | |
+
+## HD-ENGINE · Hesap doğrulama: Motorlar ve itki
+
+**Amaç:** Motorlar ve itki hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Motor performansı ve ısı bilançosu” hesabını aç (Motorlar ve itki). Örnek: 4 silindirli benzinli, dinamometre noktası (elle). Şu girdileri gir: Çevrim = 4 zamanlı; z = 4; D = 86 mm; s = 86 mm; ε = 10,5; n = 5500 1/min; Yük verisi = Döndürme momenti; M_d = 180 N·m; p_mr = 0 bar; Yakıt = Benzin; ṁ_y = 27 kg/h; Hava verisi = Ölçülen hava debisi; ṁ_h = 370 kg/h; p_e = 100 kPa; T_e = 25 °C; diğerleri varsayılan. | V_H = 1,9982 L; c_m = 15,767 m/s; P_e = 103,67 kW; p_me = 11,32 bar; p_mr = 3,3075 bar; p_mi = 14,627 bar; b_e = 260,44 g/kWh; η_e = 31,203 %; (H/Y)_st = 14,715 kg/kg; λ = 0,9313; λ_d = 96,044 %; P_L = 51,882 kW/L (± %0,2). Kaynak: Elle (ayrı betik): V_H = 4·π·0,086²/4·0,086; P = 2π·(5500/60)·180; p_me = 2P/(V_H·n); Barnes-Moss p_mr = 97 + 15·5,5 + 5·5,5² kPa; b_e = 27/P; η_e = P/(ṁ_y·44,3 MJ/kg); (H/Y)_st = (0,855/12,011 + 0,145/(4·1,008))·(31,998 + 3,76·28,014) = 14,715; ρ = 100/(0,287 05·298,15), λ_d = 2·ṁ_h/(ρ·V_H·n) | | |
+| 2 | “Motor performansı ve ısı bilançosu” hesabını aç (Motorlar ve itki). Örnek: Motorin, güçten ve λ'dan (elle). Şu girdileri gir: Çevrim = 4 zamanlı; z = 6; D = 120 mm; s = 140 mm; ε = 17; n = 1800 1/min; Yük verisi = Efektif güç; P_e = 250 kW; p_mr = 1,5 bar; Yakıt = Motorin; ṁ_y = 52 kg/h; Hava verisi = λ (lambda sondası); λ = 1,6; p_e = 250 kPa; T_e = 45 °C; T_eg = 450 °C; diğerleri varsayılan. | V_H = 9,5002 L; p_me = 17,544 bar; p_mi = 19,044 bar; b_e = 208 g/kWh; η_e = 40,25 %; (H/Y)_st = 14,556 kg/kg; H/Y = 23,29 kg/kg; Q̇_y = 621,11 kW (± %0,2). Kaynak: Elle (ayrı betik): V_H = 6·π·0,12²/4·0,14; p_me = 2·250/(V_H·30) kPa; b_e = 52/250 kg/kWh; Q̇_y = 52/3600·43 MJ/kg; (H/Y)_st = (0,862/12,011 + 0,138/(4·1,008))·137,33, H/Y = 1,6·(H/Y)_st | | |
+| 3 | “Motor çevrimi benzetimi (Wiebe, Woschni)” hesabını aç (Motorlar ve itki). Örnek: Oktan, λ = 1: silindir dolgusu ve çevrim yakıtı (elle). Şu girdileri gir: D = 86 mm; s = 86 mm; ε = 10,5; Yakıt = Oktan (sıvı); λ = 1; p₁ = 100 kPa; T₁ = 50 °C; x_r = 4 %; diğerleri varsayılan. | m_d = 620,45 mg; m_y = 37,163 mg (± %0,1). Kaynak: Elle (ayrı betik): C₈H₁₈ + 12,5 (O₂ + 3,76 N₂); M_taze = 1830,9 / 60,5 = 30,264, M_ürün = 1830,9 / 64 = 28,608 g/mol; artık %4: M = 1 / (0,96/30,264 + 0,04/28,608) = 30,192, R = 275,38 J/(kg·K); V₁ = π/4·0,086²·0,086·10,5/9,5; m_d = 100 kPa·V₁ / (R·323,15 K) = 620,45 mg; m_y = 0,96·m_d·114,23/1830,9 = 37,163 mg | | |
+| 4 | “Turbojet çevrimi” hesabını aç (Motorlar ve itki). Örnek: Mattingly modeli: M₀ = 2, 11 km, yakınsak-ıraksak. Şu girdileri gir: Gaz modeli = Sabit c_p, iki bölge (Mattingly); H = 11000 m; M₀ = 2; π_K = 10; T_t4 = 1800 K; h_PR = 42,8 MJ/kg; c_pc = 1,004 kJ/(kg·K); γ_c = 1,4; c_pt = 1,239 kJ/(kg·K); γ_t = 1,3; Lüle = Yakınsak-ıraksak (tam genişleme); diğerleri varsayılan. | T_t3 = 810,01 K; P_t3 = 1605,3 kPa; f = 0,035299; T_t5 = 1467,9 K; π_T = 0,37457; V₉ = 1380,9 m/s; M₉ = 2,7102; T₉ = 698,42 K; F/ṁ₀ = 839,67 N·s/kg; S = 42,038 g/(kN·s) (± %0,01). Kaynak: Elle (ayrı betik), Mattingly'nin τ–π bağıntılarıyla (Elements of Propulsion denk. 7.52 ve 8.52 dizisi): τ_r = 1 + (γ_c − 1)/2·M₀², τ_λ = c_pt·T_t4/(c_pc·T₀), τ_K = π_K^((γ_c−1)/(γ_c·e_K)), f = (τ_λ − τ_r·τ_K)/(η_b·h_PR/(c_pc·T₀) − τ_λ), τ_T = 1 − τ_r·(τ_K − 1 + α(τ_F − 1))/(η_m(1 + f)τ_λ), π_T = τ_T^(γ_t/((γ_t−1)·e_T)); P₉ = P₀, η_r = 1 − 0,075(M₀ − 1)^1,35; ISA 11 km: 216,65 K, 22,632 kPa | | |
+| 5 | “Turbojet çevrimi” hesabını aç (Motorlar ve itki). Örnek: Mattingly modeli: deniz seviyesi statik, tıkalı yakınsak lüle. Şu girdileri gir: Gaz modeli = Sabit c_p, iki bölge (Mattingly); H = 0 m; M₀ = 0; π_K = 12; T_t4 = 1400 K; h_PR = 42,8 MJ/kg; c_pc = 1,004 kJ/(kg·K); γ_c = 1,4; c_pt = 1,239 kJ/(kg·K); γ_t = 1,3; Lüle = Yakınsak (tıkanabilir); diğerleri varsayılan. | f = 0,027016; T_t5 = 1124,2 K; P₉ = 212,74 kPa; T₉ = 977,58 K; V₉ = 602,8 m/s; F/ṁ₀ = 868,49 N·s/kg; F = 43,424 kN; S = 31,108 g/(kN·s) (± %0,01). Kaynak: Elle (ayrı betik), Mattingly'nin τ–π bağıntılarıyla (Elements of Propulsion denk. 7.52 ve 8.52 dizisi): τ_r = 1 + (γ_c − 1)/2·M₀², τ_λ = c_pt·T_t4/(c_pc·T₀), τ_K = π_K^((γ_c−1)/(γ_c·e_K)), f = (τ_λ − τ_r·τ_K)/(η_b·h_PR/(c_pc·T₀) − τ_λ), τ_T = 1 − τ_r·(τ_K − 1 + α(τ_F − 1))/(η_m(1 + f)τ_λ), π_T = τ_T^(γ_t/((γ_t−1)·e_T)); tıkalı lüle: P_t9/P₉ = ((γ_t + 1)/2)^(γ_t/(γ_t − 1)), M₉ = 1, basınç itkisi (1 + f)·R_t·T₉/V₉·(1 − P₀/P₉) | | |
+| 6 | “Turbojet çevrimi” hesabını aç (Motorlar ve itki). Örnek: Mattingly modeli: art yakıcı, M₀ = 1,5, 9 km. Şu girdileri gir: Gaz modeli = Sabit c_p, iki bölge (Mattingly); H = 9000 m; M₀ = 1,5; π_K = 15; T_t4 = 1700 K; h_PR = 42,8 MJ/kg; c_pc = 1,004 kJ/(kg·K); γ_c = 1,4; c_pt = 1,239 kJ/(kg·K); γ_t = 1,3; Lüle = Yakınsak-ıraksak (tam genişleme); Art yakıcı = Var; T_t7 = 2100 K; diğerleri varsayılan. | f = 0,032695; f_AB = 0,025537; T_t5 = 1340,4 K; V₉ = 1551,6 m/s; F/ṁ₀ = 1186,4 N·s/kg; S = 49,083 g/(kN·s) (± %0,01). Kaynak: Elle (ayrı betik), Mattingly'nin τ–π bağıntılarıyla (Elements of Propulsion denk. 7.52 ve 8.52 dizisi): τ_r = 1 + (γ_c − 1)/2·M₀², τ_λ = c_pt·T_t4/(c_pc·T₀), τ_K = π_K^((γ_c−1)/(γ_c·e_K)), f = (τ_λ − τ_r·τ_K)/(η_b·h_PR/(c_pc·T₀) − τ_λ), τ_T = 1 − τ_r·(τ_K − 1 + α(τ_F − 1))/(η_m(1 + f)τ_λ), π_T = τ_T^(γ_t/((γ_t−1)·e_T)); art yakıcı: f_AB = (1 + f)(τ_λAB − τ_λ·τ_T)/(η_AB·h_PR/(c_pc·T₀) − τ_λAB), τ_λAB = c_pt·T_t7/(c_pc·T₀); ISA 9 km: 229,65 K, 30,742 kPa | | |
+| 7 | “Turbofan çevrimi (ayrık lüleler)” hesabını aç (Motorlar ve itki). Örnek: Mattingly modeli: seyir, α = 5,5, yakınsak-ıraksak. Şu girdileri gir: Gaz modeli = Sabit c_p, iki bölge (Mattingly); h_PR = 42,8 MJ/kg; c_pc = 1,004 kJ/(kg·K); γ_c = 1,4; c_pt = 1,239 kJ/(kg·K); γ_t = 1,3; Lüle = Yakınsak-ıraksak (tam genişleme); diğerleri varsayılan. | T_t13 = 286,74 K; T_t3 = 725,92 K; f = 0,027884; T_t5 = 942,42 K; π_T = 0,10669; V₉ = 827,48 m/s; V₁₉ = 354,41 m/s; F_ç = 14,158 kN; F_F = 14,897 kN; F/ṁ₀ = 193,7 N·s/kg; S = 22,147 g/(kN·s) (± %0,01). Kaynak: Elle (ayrı betik), Mattingly'nin τ–π bağıntılarıyla (Elements of Propulsion denk. 7.52 ve 8.52 dizisi): τ_r = 1 + (γ_c − 1)/2·M₀², τ_λ = c_pt·T_t4/(c_pc·T₀), τ_K = π_K^((γ_c−1)/(γ_c·e_K)), f = (τ_λ − τ_r·τ_K)/(η_b·h_PR/(c_pc·T₀) − τ_λ), τ_T = 1 − τ_r·(τ_K − 1 + α(τ_F − 1))/(η_m(1 + f)τ_λ), π_T = τ_T^(γ_t/((γ_t−1)·e_T)); fan lülesi: T₁₉/T₀ = τ_r·τ_F/(P_t19/P₁₉)^((γ_c−1)/γ_c); H = 10 700 m, M₀ = 0,8, π_K = 30, π_F = 1,6, T_t4 = 1500 K | | |
+| 8 | “Turbofan çevrimi (ayrık lüleler)” hesabını aç (Motorlar ve itki). Örnek: Mattingly modeli: seyir, iki lüle de tıkalı. Şu girdileri gir: Gaz modeli = Sabit c_p, iki bölge (Mattingly); h_PR = 42,8 MJ/kg; c_pc = 1,004 kJ/(kg·K); γ_c = 1,4; c_pt = 1,239 kJ/(kg·K); γ_t = 1,3; Lüle = Yakınsak (tıkanabilir); diğerleri varsayılan. | P₉ = 58,239 kPa; V₉ = 551,91 m/s; P₁₉ = 29,655 kPa; V₁₉ = 309,78 m/s; F/ṁ₀ = 189,6 N·s/kg; S = 22,625 g/(kN·s) (± %0,01). Kaynak: Elle (ayrı betik), Mattingly'nin τ–π bağıntılarıyla (Elements of Propulsion denk. 7.52 ve 8.52 dizisi): τ_r = 1 + (γ_c − 1)/2·M₀², τ_λ = c_pt·T_t4/(c_pc·T₀), τ_K = π_K^((γ_c−1)/(γ_c·e_K)), f = (τ_λ − τ_r·τ_K)/(η_b·h_PR/(c_pc·T₀) − τ_λ), τ_T = 1 − τ_r·(τ_K − 1 + α(τ_F − 1))/(η_m(1 + f)τ_λ), π_T = τ_T^(γ_t/((γ_t−1)·e_T)); tıkalı lüleler: çekirdekte γ_t, fanda γ_c ile kritik basınç oranı | | |
+
 ## HD-FLUIDS · Hesap doğrulama: Akışkanlar mekaniği
 
 **Amaç:** Akışkanlar mekaniği hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
@@ -366,6 +497,26 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 5 | “Debi ölçümü: orifis, lüle, venturi” hesabını aç (Akışkanlar mekaniği). Örnek: Orifis β = 0,5, köşe basınç alma. Şu girdileri gir: ölçer = orifis (köşe basınç alma); D = 200 mm; d = 100 mm; Δp = 50 kPa; ρ = 998 kg/m³; μ = 0,001002 Pa·s; diğerleri varsayılan. | β = 0,5; E = 1,0328; C = 0,60491; Q = 176,82 m³/h; Re_D = 311441 (± %0,1). Kaynak: ISO 5167-2 Reader-Harris/Gallagher, yinelemeli elle hesap | | |
 | 6 | “Debi ölçümü: orifis, lüle, venturi” hesabını aç (Akışkanlar mekaniği). Örnek: ISA 1932 lülesi β = 0,7. Şu girdileri gir: ölçer = ISA 1932 lülesi; D = 100 mm; d = 70 mm; Δp = 20 kPa; ρ = 998 kg/m³; μ = 0,001002 Pa·s; diğerleri varsayılan. | C = 0,93721; Q = 94,3 m³/h (± %0,1). Kaynak: ISO 5167-3, yinelemeli elle hesap | | |
 | 7 | “Debi ölçümü: orifis, lüle, venturi” hesabını aç (Akışkanlar mekaniği). Örnek: Klasik venturi β = 0,5. Şu girdileri gir: ölçer = klasik venturi; D = 150 mm; d = 75 mm; Δp = 10 kPa; ρ = 998 kg/m³; μ = 0,001002 Pa·s; diğerleri varsayılan. | C = 0,995; Q = 73,165 m³/h; Δϖ = 1,2 kPa (± %0,01). Kaynak: ISO 5167-4: C = 0,995, kalıcı kayıp %12 (elle) | | |
+
+## HD-CVOL · Hesap doğrulama: Kontrol hacmi
+
+**Amaç:** Kontrol hacmi hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Jetin plakaya ve kanada çarpması” hesabını aç (Kontrol hacmi). Örnek: Sabit dik plaka: 10 kg/s, 20 m/s → 200 N. Şu girdileri gir: ρ = 1000 kg/m³; d = 25,2313 mm; V = 20 m/s; diğerleri varsayılan. | ṁ = 10 kg/s; F_x = 200 N; P = 0 kW (± %1). Kaynak: Çengel & Cimbala, Akışkanlar Mekaniği, örnek 6-7 (sabit plakaya çarpan su jeti, F_R = 200 N) | | |
+| 2 | “Jetin plakaya ve kanada çarpması” hesabını aç (Kontrol hacmi). Örnek: Kanat dizisi β = 165°, u = V/2 (elle). Şu girdileri gir: çarpma yüzeyi = eğri kanat; hareketli yüzey = kanat dizisi (çark); ρ = 1000 kg/m³; d = 50 mm; V = 25 m/s; u = 12,5 m/s; β = 165 °; k = 1; diğerleri varsayılan. | ṁ = 49,087 kg/s; F_x = 1206,3 N; F_y = 158,81 N; P = 15,079 kW; η = 98,296 % (± %1). Kaynak: Elle: ṁ = 1000·π·0,05²/4·25 = 49,087 kg/s; F_x = ṁ·(V − u)·(1 − cos 165°) = 49,087·12,5·1,96593 = 1206,3 N; F_y = ṁ·12,5·sin 165° = 158,8 N; P = F_x·u = 15,08 kW; η = P/(ṁV²/2) = %98,30 | | |
+| 3 | “Jetin plakaya ve kanada çarpması” hesabını aç (Kontrol hacmi). Örnek: Eğik plaka θ = 30°, sabit (elle). Şu girdileri gir: çarpma yüzeyi = eğik düz plaka; ρ = 1000 kg/m³; d = 50 mm; V = 25 m/s; θ = 30 °; diğerleri varsayılan. | ṁ_1 = 45,799 kg/s; ṁ_2 = 3,2882 kg/s; F_x = 306,8 N; F = 613,59 N (± %1). Kaynak: Elle (White, örnek 3.8 bağıntıları): F_n = ṁV·sin θ = 49,087·25·0,5 = 613,6 N; F_x = F_n·sin θ; ṁ_1 = ṁ(1 + cos θ)/2 = 45,80 kg/s | | |
+| 4 | “Boru dirseği ve redüksiyon: ankraj kuvveti” hesabını aç (Kontrol hacmi). Örnek: Saptıran dirsek: 14 kg/s, 30° yukarı, atmosfere boşaltma. Şu girdileri gir: dirsek düzlemi = düşey düzlem (yukarı saptırır); bilinen basınç = çıkış basıncı bilinir; ρ = 1000 kg/m³; Q = 14 L/s; D_1 = 119,949 mm; D_2 = 29,8541 mm; θ = 30 °; p_2 = 0 kPa; Δz = 0,3 m; K = 0; β = 1,03; m_d = 0 kg; diğerleri varsayılan. | p_1 = 202,2 kPa; F_Rx = -2053 N; F_Ry = 144,2 N (± %1). Kaynak: Çengel & Cimbala, Akışkanlar Mekaniği, örnek 6-8: P_1,gösterge = 202,2 kPa, F_Rx = −2053 N, F_Rz = 144,2 N | | |
+| 5 | “Boru dirseği ve redüksiyon: ankraj kuvveti” hesabını aç (Kontrol hacmi). Örnek: Ters dirsek 180°. Şu girdileri gir: dirsek düzlemi = düşey düzlem (yukarı saptırır); bilinen basınç = çıkış basıncı bilinir; ρ = 1000 kg/m³; Q = 14 L/s; D_1 = 119,949 mm; D_2 = 29,8541 mm; θ = 180 °; p_2 = 0 kPa; Δz = 0,3 m; K = 0; β = 1,03; m_d = 0 kg; diğerleri varsayılan. | p_1 = 202,2 kPa; F_Rx = -2591 N (± %1). Kaynak: Çengel & Cimbala, Akışkanlar Mekaniği, örnek 6-9: F_Rx = −2591 N | | |
+| 6 | “Boru dirseği ve redüksiyon: ankraj kuvveti” hesabını aç (Kontrol hacmi). Örnek: Yatay 90° dirsek, eşit çap, K = 0 (elle). Şu girdileri gir: ρ = 1000 kg/m³; Q = 40 L/s; D_1 = 150 mm; D_2 = 150 mm; θ = 90 °; p_1 = 300 kPa; K = 0; β = 1; m_d = 40 kg; diğerleri varsayılan. | F_Rx = -5392 N; F_Ry = 5392 N; F_Rz = 392,27 N (± %1). Kaynak: Elle: A = 0,017 671 m², V = 2,2635 m/s, ṁ = 40 kg/s, p_2 = p_1; F_Rx = −(ṁV + p·A) = −(90,54 + 5301,4) = −5392 N; F_Ry = ṁV + p·A = 5392 N; F_Rz = 40·9,80665 = 392,3 N | | |
+| 7 | “Tank doldurma ve boşaltma” hesabını aç (Kontrol hacmi). Örnek: Silindirik tankın boşalması: 4 ft → 2 ft, 0,5 in jet. Şu girdileri gir: D_t = 0,9144 m; H_t = 1,2192 m; h_0 = 1,2192 m; h_2 = 0,6096 m; çıkış ağzı = ideal, Torricelli (C_d = 1); d = 12,7 mm; Q_g = 0 L/s; diğerleri varsayılan. | t = 12,62 dk (± %1). Kaynak: Çengel & Cimbala, Akışkanlar Mekaniği, bölüm 5 çözümlü örnek (silindirik su tankının boşalması): t = 757 s | | |
+| 8 | “Tank doldurma ve boşaltma” hesabını aç (Kontrol hacmi). Örnek: Girişli tank: Q_g = 1 L/s, C_d = 0,61 (elle). Şu girdileri gir: h_2 = 0,8 m; Q_g = 1 L/s; diğerleri varsayılan. | h_d = 0,56866 m; Q_ç = 1,7791 L/s; t = 43,41 dk (± %1). Kaynak: Elle: k = 0,61·π·0,025²/4·√(2·9,80665) = 1,3261·10⁻³; h_d = (0,001/k)² = 0,5687 m; Q_ç = k·√1,8 = 1,779 L/s; 1,8 → 0,8 m süresi ayrı betikte Euler tümlevi (dt = 0,01 s): 43,41 dk | | |
+| 9 | “Roket itkisi ve Tsiolkovsky Δv” hesabını aç (Kontrol hacmi). Örnek: Tsiolkovsky: I_sp = 300 s, MR = 3. Şu girdileri gir: ṁ = 10 kg/s; vₑ = 2941,99 m/s; pₑ = 101,325 kPa; pₐ = 101,325 kPa; m_0 = 3000 kg; m_p = 2000 kg; diğerleri varsayılan. | I_sp = 300 s; Δv = 3232,1 m/s; F = 29,42 kN; t_y = 200 s (± %1). Kaynak: Elle: Δv = I_sp·g_0·ln MR = 300·9,80665·ln 3 = 3232,1 m/s (Sutton, denk. 4-6) | | |
+| 10 | “Roket itkisi ve Tsiolkovsky Δv” hesabını aç (Kontrol hacmi). Örnek: Basınç itkisi: pₑ = 80 kPa, Dₑ = 400 mm (elle). Şu girdileri gir: ; diğerleri varsayılan. | F_m = 130 kN; F_p = -2,6798 kN; F = 127,32 kN; I_sp = 259,66 s; v_b = 2379,3 m/s; h_b = 62,248 km; h_max = 350,89 km (± %1). Kaynak: Elle: F_m = 50·2600 = 130 kN; F_p = (80 − 101,325)·π·0,4²/4 = −2,680 kN; I_sp = 127 320/(50·9,80665) = 259,7 s; v_b ve h_b ayrı betikte sayısal tümlevle (dt = 1 ms) doğrulandı: 2379 m/s, 62,25 km | | |
+| 11 | “Açık sistemde enerji dengesi (sürekli akış)” hesabını aç (Kontrol hacmi). Örnek: Buhar türbini 4 MPa 450 °C → 20 kPa, η = 0,85. Şu girdileri gir: V_1 = 30 m/s; V_2 = 30 m/s; diğerleri varsayılan. | h_1 = 3331,2 kJ/kg; h_2 = 2442,9 kJ/kg; Ẇ = 8882,7 kW (± %1). Kaynak: Çengel & Boles tablo A-5 / A-6 ile elle: h_1 = 3331,2, s_1 = 6,9386; 20 kPa'da x_2s = 0,8631, h_2s = 2286,2; h_2 = 3331,2 − 0,85·1045,0 = 2442,95 kJ/kg; Ẇ = 10·888,25 = 8882,5 kW | | |
+| 12 | “Açık sistemde enerji dengesi (sürekli akış)” hesabını aç (Kontrol hacmi). Örnek: Hava kompresörü 100 kPa 27 °C → 800 kPa, η = 0,8 (elle). Şu girdileri gir: cihaz = kompresör / pompa; akışkan = ideal gaz; ṁ_1 = 1 kg/s; p_1 = 100 kPa; T_1 = 26,85 °C; V_1 = 0 m/s; p_2 = 800 kPa; η_s = 0,8; V_2 = 0 m/s; diğerleri varsayılan. | T_2s = 270,28 °C; T_2 = 331,14 °C; Ẇ = -305,81 kW (± %1). Kaynak: Elle (Çengel & Boles, bölüm 7): T_2s = 300·8^(0,4/1,4) = 543,43 K; T_2 = 300 + 243,43/0,8 = 604,29 K; Ẇ = −1,005·304,29 = −305,8 kW | | |
 
 ## HD-TURBO · Hesap doğrulama: Pompa ve türbinler
 
@@ -517,6 +668,36 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 6 | “Titreşim yalıtımı (takoz seçimi)” hesabını aç (Makine dinamiği). Örnek: 1 t, 4 takoz × 400 N/mm, 1500 1/dk, ζ = 0,1 (elle). Şu girdileri gir: m = 1000 kg; n = 1500 1/dk; N = 4; k = 400 N/mm; ζ = 0,1; diğerleri varsayılan. | f_n = 6,3662 Hz; r = 3,927; T = 0,088042; δ_st = 6,1292 mm (± %1). Kaynak: Elle: ω_n = √(1,6·10⁶/1000) = 40 rad/s; r = 25/6,366 = 3,927; T = √(1 + 0,7854²)/√((1 − 15,42)² + 0,7854²) = 0,0880 | | |
 | 7 | “Titreşim yalıtımı (takoz seçimi)” hesabını aç (Makine dinamiği). Örnek: %90 yalıtım, 1500 1/dk: gereken δ_st. Şu girdileri gir: n = 1500 1/dk; ζ = 0,001; η_hedef = 90 %; diğerleri varsayılan. | r_gerek = 3,3166; f_gerek = 7,5378 Hz; δ_gerek = 4,3719 mm (± %1). Kaynak: Sönümsüz: r = √(1 + 1/0,1) = √11; f_n = 25/√11 = 7,538 Hz; δ = g/(2π·f_n)² = 4,372 mm (elle) | | |
 
+## HD-FLIGHT · Hesap doğrulama: Uçuş mekaniği
+
+**Amaç:** Uçuş mekaniği hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Standart atmosfer (ISA)” hesabını aç (Uçuş mekaniği). Örnek: ISA 11 000 m (tropopoz). Şu girdileri gir: h = 11000 m; diğerleri varsayılan. | T = 216,65 K; p = 22,632 kPa; ρ = 0,36392 kg/m³; a = 295,07 m/s; μ = 1,4216·10⁻⁵ Pa·s (± %1). Kaynak: ICAO Doc 7488/3 tablosu, H = 11 000 m: 216,65 K, 226,32 hPa, 0,363 92 kg/m³, 295,07 m/s, 1,4216·10⁻⁵ Pa·s | | |
+| 2 | “Standart atmosfer (ISA)” hesabını aç (Uçuş mekaniği). Örnek: Geometrik 3000 m. Şu girdileri gir: irtifa türü = geometrik irtifa z; h = 3000 m; diğerleri varsayılan. | T = 268,66 K; p = 70,121 kPa; ρ = 0,90925 kg/m³; a = 328,58 m/s; μ = 1,6938·10⁻⁵ Pa·s (± %0,2). Kaynak: U.S. Standard Atmosphere 1976 (0–20 km'de ICAO ile aynı), z = 3000 m tablo değerleri | | |
+| 3 | “Standart atmosfer (ISA)” hesabını aç (Uçuş mekaniği). Örnek: Geometrik 20 000 m. Şu girdileri gir: irtifa türü = geometrik irtifa z; h = 20000 m; diğerleri varsayılan. | T = 216,65 K; p = 5,5293 kPa; ρ = 0,08891 kg/m³ (± %0,2). Kaynak: U.S. Standard Atmosphere 1976, z = 20 000 m: 5,5293 kPa, 0,088 910 kg/m³ | | |
+| 4 | “Standart atmosfer (ISA)” hesabını aç (Uçuş mekaniği). Örnek: ISA+20, basınç irtifası 1000 m: yoğunluk irtifası. Şu girdileri gir: h = 1000 m; ΔT = 20 °C; diğerleri varsayılan. | p = 89,875 kPa; ρ = 1,0379 kg/m³; H_ρ = 1692,9 m (± %1). Kaynak: Elle (ayrı betik): T = 281,65 + 20 K, p = p_0(T_ISA/T_0)^5,2559 = 89,87 kPa, ρ = p/RT = 1,0379; H_ρ = (T_0/L)·[1 − (ρ/ρ_0)^(1/4,2559)] = 1693 m | | |
+| 5 | “Kanat kaldırma ve sürükleme” hesabını aç (Uçuş mekaniği). Örnek: CP-1 (Cessna 210 benzeri): (L/D)_max. Şu girdileri gir: m = 1338,1 kg; S = 16,1651 m²; b = 10,9118 m; e = 0,8; C_D0 = 0,025; diğerleri varsayılan. | AR = 7,3657; (L/D)_max = 13,6 (± %1). Kaynak: Anderson, Introduction to Flight, bölüm 6 (CP-1: W = 2950 lb, S = 174 ft², b = 35,8 ft, C_D0 = 0,025, e = 0,8): (L/D)_max = 13,6 | | |
+| 6 | “Kanat kaldırma ve sürükleme” hesabını aç (Uçuş mekaniği). Örnek: 1100 kg, deniz seviyesi, 50 m/s (elle). Şu girdileri gir: h = 0 m; V = 50 m/s; diğerleri varsayılan. | C_L = 0,43486; C_D = 0,037074; D = 919,66 N; V_s = 26,922 m/s; α = 3,067 °; V_md = 39,078 m/s (± %1). Kaynak: Elle: q = 1531,25 Pa, C_L = 10 787/(1531,25·16,2) = 0,4349; K = 1/(π·0,8·7,469) = 0,05327; C_D = 0,027 + K·C_L² = 0,03707; a = 2π·AR/(2 + √(4 + AR²)) = 4,822/rad; V_s = √(2W/ρSC_Lmax) = 26,92 m/s | | |
+| 7 | “Uçak performansı” hesabını aç (Uçuş mekaniği). Örnek: Dönüş 30°, 55 m/s ve Breguet (pervaneli, elle). Şu girdileri gir: ; diğerleri varsayılan. | n = 1,1547; R_d = 534,28 m; ω = 5,8982 °/s; R_max = 1152,3 km; E_max = 8,6213 h; (L/D)_max = 12,35 (± %1). Kaynak: Elle: n = 1/cos 30°; R = V²/(g·tan φ) = 534,3 m; R_max = η/(c·g)·(L/D)_max·ln(1100/1000), c = 0,30 kg/kWh → 8,172·10⁻⁷ 1/m; E_max = η/c·C_L^1,5/C_D·√(2ρS)·(W_1^−½ − W_0^−½), ρ(2500 m) = 0,9569 | | |
+| 8 | “Uçak performansı” hesabını aç (Uçuş mekaniği). Örnek: Kalkış ve iniş yer koşusu (Anderson, elle). Şu girdileri gir: ; diğerleri varsayılan. | V_LO = 30,346 m/s; s_K = 121,3 m; s_İ = 126,97 m (± %1). Kaynak: Anderson, Introduction to Flight, denk. 6.95 ve 6.111 ile elle: V_LO = 1,2·V_s; s = 1,44·W²/(gρSC_Lmax·[T − D − μ(W − L)]) 0,7·V_LO'da, φ = (16h/b)²/(1 + (16h/b)²), T = η·P/V | | |
+| 9 | “Uçak performansı” hesabını aç (Uçuş mekaniği). Örnek: Jet: 20 t, 10 km, Breguet (elle). Şu girdileri gir: m = 20000 kg; S = 60 m²; b = 20 m; C_Lmax = 1,4; C_L,K = 1,9; C_L,İ = 2,4; motor = jet (turbofan / turbojet); F_0 = 60 kN; L_p = 2000 m; h = 10000 m; V = 220 m/s; m_y = 4000 kg; yapı sınıfı (yük katsayısı sınırı) = CS-25 nakliye (n = 2,5); diğerleri varsayılan. | E_max = 4,3393 h; R_max = 2678,3 km (± %1). Kaynak: Elle (Anderson bölüm 6.13): E_max = (L/D)_max/c_t·ln(W_0/W_1); R_max = V·(√C_L/C_D)… C_L = √(C_D0/3K), c_t = 0,6 1/h, ρ(10 km) = 0,4135 kg/m³ | | |
+
+## HD-BALLISTICS · Hesap doğrulama: Dış balistik
+
+**Amaç:** Dış balistik hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Atış hareketi (sürüklemesiz)” hesabını aç (Dış balistik). Örnek: Halliday: kurtarma uçağı, 55 m/s, 500 m yükseklikten yatay bırakma. Şu girdileri gir: v₀ = 55 m/s; θ = 0 °; h₀ = 500 m; g = 9,8 m/s²; diğerleri varsayılan. | t_u = 10,101 s; R = 555,58 m (± %1). Kaynak: Halliday–Resnick–Walker, Fundamentals of Physics, örnek problem 4 (kurtarma uçağı): t = 10,1 s, x = 555,5 m | | |
+| 2 | “Atış hareketi (sürüklemesiz)” hesabını aç (Dış balistik). Örnek: Halliday: korsan gemisi, v₀ = 82 m/s, 560 m: θ = 27° ve 63°. Şu girdileri gir: v₀ = 82 m/s; θ = 45 °; h₀ = 0 m; x_h = 560 m; y_h = 0 m; g = 9,8 m/s²; diğerleri varsayılan. | θ₁ = 27,352 °; θ₂ = 62,648 °; R_max = 686,12 m; θ_opt = 45 ° (± %1). Kaynak: Halliday–Resnick–Walker, örnek problem 4 (korsan gemisi): θ₀ = 27° ve 63°, en büyük menzil 686 m | | |
+| 3 | “Sürüklemeli yörünge” hesabını aç (Dış balistik). Örnek: Halliday: yağmur damlası R = 1,5 mm, C = 0,60 → v_t = 7,4 m/s. Şu girdileri gir: cisim = özel (m, d, C_D elle); m = 1,41372·10⁻⁵ kg; d = 3 mm; C_D = 0,6; v₀ = 0 m/s; θ = 0 °; h₀ = 1200 m; ρ₀ = 1,2 kg/m³; yoğunluk = sabit; g = 9,8 m/s²; diğerleri varsayılan. | v_t = 7,38 m/s; v_ç = 7,3786 m/s; v_ç0 = 153,36 m/s (± %1). Kaynak: Halliday–Resnick–Walker, örnek problem 6 (yağmur damlası, h = 1200 m): v_t = 7,4 m/s, sürüklemesiz 153 m/s | | |
+| 4 | “Sürüklemeli yörünge” hesabını aç (Dış balistik). Örnek: Sabit yoğunlukta düşey düşme: kapalı çözüm. Şu girdileri gir: cisim = özel (m, d, C_D elle); m = 0,145 kg; d = 73 mm; C_D = 0,35; v₀ = 0 m/s; θ = 0 °; h₀ = 100 m; yoğunluk = sabit; diğerleri varsayılan. | v_t = 39,81 m/s; v_ç = 33,542 m/s; t_u = 4,9929 s (± %0,2). Kaynak: Elle: v_t = √(2mg/(ρC_DA)) = 39,81 m/s; v = v_t·√(1 − e^(−2gh/v_t²)) = 33,54 m/s; t = v_t/g·arcosh(e^(gh/v_t²)) = 4,993 s | | |
+| 5 | “Sürüklemeli yörünge” hesabını aç (Dış balistik). Örnek: C_D = 0: sürüklemesiz menzil v₀²/g. Şu girdileri gir: cisim = özel (m, d, C_D elle); m = 1 kg; d = 100 mm; C_D = 0; v₀ = 20 m/s; θ = 45 °; h₀ = 0 m; diğerleri varsayılan. | R = 40,789 m; t_u = 2,8842 s; H = 10,197 m (± %0,2). Kaynak: Halliday: R = v₀²·sin 2θ / g = 400/9,80665 = 40,79 m; t = 2·v₀·sin θ / g = 2,884 s | | |
+
 ## HD-STRENGTH · Hesap doğrulama: Mukavemet
 
 **Amaç:** Mukavemet hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
@@ -535,6 +716,48 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 9 | “Düzlem gerilme ve Mohr dairesi” hesabını aç (Mukavemet). Örnek: σ_x 50, σ_y −10, τ 40 MPa. Şu girdileri gir: σ_x = 50 MPa; σ_y = -10 MPa; τ_xy = 40 MPa; R_e = 250 MPa; diğerleri varsayılan. | σ₁ = 70 MPa; σ₂ = -30 MPa; τ_max = 50 MPa; θ_p = 26,6 °; σ_ort = 20 MPa (± %0,2). Kaynak: Beer & Johnston, Örnek 7.01 (σ₁ 70, σ₂ −30, τ_max 50, θ_p 26,6°) | | |
 | 10 | “Düzlem gerilme ve Mohr dairesi” hesabını aç (Mukavemet). Örnek: σ_x −40, σ_y 60, τ −30 MPa. Şu girdileri gir: σ_x = -40 MPa; σ_y = 60 MPa; τ_xy = -30 MPa; R_e = 300 MPa; diğerleri varsayılan. | σ_vM = 101,49 MPa; R = 58,309 MPa; τ_mut = 58,309 MPa (± %0,1). Kaynak: Elle: von Mises, Mohr yarıçapı | | |
 | 11 | “Basınçlı kap (silindirik)” hesabını aç (Mukavemet). Örnek: 20 bar, Ø1000 × 10 kap. Şu girdileri gir: p = 20 bar; D_i = 1000 mm; t = 10 mm; z = 1; R_e = 300 MPa; S = 1,5; diğerleri varsayılan. | σ_t = 100 MPa; σ_a = 50 MPa; σ_t,i = 101,01 MPa; t_gr = 5,0251 mm (± %0,1). Kaynak: Elle: ince cidar + Lamé (Hibbeler 8-1) | | |
+
+## HD-FRACTURE · Hesap doğrulama: Kırılma mekaniği
+
+**Amaç:** Kırılma mekaniği hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Gerilme şiddet faktörü K_I” hesabını aç (Kırılma mekaniği). Örnek: Tada: merkez çatlak, 2a/W = 0,5, σ = 100 MPa. Şu girdileri gir: geometri = merkez çatlaklı levha (CCT); W = 100 mm; B = 50 mm; a = 25 mm; σ = 100 MPa; diğerleri varsayılan. | Y = 1,1862; K_I = 33,244 MPa√m (± %1). Kaynak: Tada–Paris–Irwin, merkez çatlak: Y = (1 − 0,025·0,5² + 0,06·0,5⁴)·√sec(π/4) = 1,1862; K = 100·√(π·0,025)·1,1862 = 33,24 MPa√m (elle) | | |
+| 2 | “Gerilme şiddet faktörü K_I” hesabını aç (Kırılma mekaniği). Örnek: Tada tablosu: kenar çatlağı a/W = 0,5 → F = 2,83. Şu girdileri gir: geometri = kenar çatlaklı levha (SENT); W = 100 mm; B = 50 mm; a = 50 mm; σ = 100 MPa; diğerleri varsayılan. | Y = 2,826; K_I = 112 MPa√m (± %0,5). Kaynak: Tada–Paris–Irwin, tek kenar çatlaklı levha tablosu: a/W = 0,5 → F = 2,83; K = 100·√(π·0,05)·2,826 = 112,0 MPa√m | | |
+| 3 | “Gerilme şiddet faktörü K_I” hesabını aç (Kırılma mekaniği). Örnek: ASTM E399 tablosu: SENB a/W = 0,5 → f = 2,66. Şu girdileri gir: geometri = üç nokta eğme numunesi (SENB, S = 4W); W = 50 mm; B = 25 mm; a = 25 mm; P = 10 kN; diğerleri varsayılan. | Y = 2,66; K_I = 19,033 MPa√m (± %0,2). Kaynak: ASTM E399, Tablo A3.1: f(0,500) = 2,66; K = 10 kN·200 mm / (25·50^1,5)·2,66 = 19,03 MPa√m | | |
+| 4 | “Gerilme şiddet faktörü K_I” hesabını aç (Kırılma mekaniği). Örnek: ASTM E399 tablosu: CT a/W = 0,5 → f = 9,66. Şu girdileri gir: geometri = kompakt çekme numunesi (CT); W = 50 mm; B = 25 mm; a = 25 mm; P = 20 kN; diğerleri varsayılan. | Y = 9,66; K_I = 34,561 MPa√m (± %0,2). Kaynak: ASTM E399, Tablo A4.1: f(0,500) = 9,66; K = 20 kN / (25·√50)·9,66 = 34,56 MPa√m | | |
+| 5 | “Gerilme şiddet faktörü K_I” hesabını aç (Kırılma mekaniği). Örnek: Newman–Raju: yarı dairesel, a/t = 0,5, σ = 100 MPa. Şu girdileri gir: geometri = yarı eliptik yüzey çatlağı (levha); W = 100 mm; B = 50 mm; a = 25 mm; c = 25 mm; σ = 100 MPa; diğerleri varsayılan. | K_I = 24,927 MPa√m; Y = 0,88945 (± %1). Kaynak: Newman & Raju (1981) elle: Q = 2,464, M = 1,0838, f_w = 1,0849; derin nokta K = 20,99, yüzey noktası (g = 1,1875) K = 24,93 MPa√m → yüzey belirleyici | | |
+| 6 | “Kritik çatlak boyu ve artık dayanım” hesabını aç (Kırılma mekaniği). Örnek: Geniş levha kenar çatlağı: a_c = (K_IC / 1,1215σ)² / π. Şu girdileri gir: geometri = geniş levhada kenar çatlağı (Y = 1,122); σ = 250 MPa; a = 5 mm; malzeme = 34CrNiMo6 / AISI 4340, 425 °C menevişli; diğerleri varsayılan. | a_c = 30,931 mm; σ_c = 621,8 MPa (± %1). Kaynak: Elle (Dowling bölüm 8): K_IC = 87,4 MPa√m, σ = 250 MPa → a_c = (87,4/280,4)²/π = 30,93 mm; σ_c = 87,4 / (1,1215·√(π·0,005)) = 621,8 MPa | | |
+| 7 | “Kritik çatlak boyu ve artık dayanım” hesabını aç (Kırılma mekaniği). Örnek: Merkez çatlak W = 200: Tada Y(a) ile ikiye bölme. Şu girdileri gir: geometri = merkez çatlaklı levha; W = 200 mm; σ = 250 MPa; a = 5 mm; S_K = 2; malzeme = 34CrNiMo6 / AISI 4340, 425 °C menevişli; diğerleri varsayılan. | a_c = 33,714 mm; a_em = 9,6195 mm; K_I = 31,379 MPa√m (± %1). Kaynak: Ayrı betikle elle: Tada merkez çatlak bağıntısı, σ·√(πa)·Y = 87,4 → a_c = 33,71 mm; = 43,7 → a_em = 9,620 mm | | |
+| 8 | “Sızıntı-kırılma öncesi (basınçlı kap)” hesabını aç (Kırılma mekaniği). Örnek: A517-F kap: D 1500, t 20, p 60 bar. Şu girdileri gir: D_i = 1500 mm; t = 20 mm; p = 60 bar; σ_f/R_e = 1,15; malzeme = ASTM A517-F yüksek dayanımlı levha çeliği; diğerleri varsayılan. | σ_θ = 228 MPa; M = 1,0164; K_I = 58,087 MPa√m; a_c,K = 108,77 mm; a_c/t = 5,4384 (± %1). Kaynak: Elle: σ_θ = 6·760/20 = 228 MPa; z = 4t/D_m = 0,05263, M = 1,0164; K = 228·1,0164·√(π·0,02) = 58,09; Folias M(a) ile ikiye bölme → a_c = 108,8 mm | | |
+| 9 | “Sızıntı-kırılma öncesi (basınçlı kap)” hesabını aç (Kırılma mekaniği). Örnek: 7075-T651 ince kap: sızıntı-kırılma öncesi sağlanmaz. Şu girdileri gir: D_i = 500 mm; t = 5 mm; p = 40 bar; σ_f/R_e = 1,15; malzeme = Al 7075-T651 alüminyum alaşımı; diğerleri varsayılan. | σ_θ = 202 MPa; a_c,K = 4,4082 mm; a_c/t = 0,88164; p_c = 37,457 bar (± %1). Kaynak: Elle: σ_θ = 4·252,5/5 = 202 MPa, K_IC = 24 → a_c = 4,41 mm < t = 5 mm; p_c = 37,46 bar | | |
+| 10 | “Yorulma çatlak ilerlemesi (Paris)” hesabını aç (Kırılma mekaniği). Örnek: Kapalı çözüm: Y sabit, m = 3, R = 0. Şu girdileri gir: geometri = geniş levhada kenar çatlağı (Y = 1,122); σ_max = 150 MPa; R = 0; a₀ = 2 mm; çatlak ilerleme verisi = çelik, ferritik-perlitik (Barsom); malzeme = 25CrMo4 / AISI 4130 ıslah çeliği; diğerleri varsayılan. | a_c = 136,1 mm; N_f = 215168 çevrim; ΔK₀ = 13,335 MPa√m (± %1). Kaynak: Dowling bölüm 11 kapalı çözüm: N = 2/((m−2)·C·(YΔσ√π)^m)·(a₀^(1−m/2) − a_c^(1−m/2)), C = 6,89·10⁻¹², Y = 1,1215, a_c = (110/(1,1215·150))²/π = 136,1 mm → N = 215 168 | | |
+| 11 | “Yorulma çatlak ilerlemesi (Paris)” hesabını aç (Kırılma mekaniği). Örnek: Kapalı çözüm + Walker: martenzitik, R = 0,5. Şu girdileri gir: geometri = geniş levhada kenar çatlağı (Y = 1,122); σ_max = 300 MPa; R = 0,5; a₀ = 1 mm; çatlak ilerleme verisi = çelik, martenzitik (Barsom); w = 0,5; malzeme = 34CrNiMo6 / AISI 4340, 425 °C menevişli; diğerleri varsayılan. | a_c = 21,48 mm; N_f = 55130 çevrim; ΔK_eş = 4,0423 MPa√m (± %1). Kaynak: Elle: ΔK̄ = ΔK/(1 − R)^0,5, C = 1,36·10⁻¹⁰, m = 2,25 (Barsom), kapalı çözüm N = 55 130; ΔK_eş = 7,03·(1 − 0,85·0,5) = 4,042 MPa√m | | |
+
+## HD-CIVIL · Hesap doğrulama: Betonarme ve yapı malzemeleri
+
+**Amaç:** Betonarme ve yapı malzemeleri hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Betonarme kiriş: eğilme” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C25 / B420C, 300 × 500, M_d = 120 kN·m (tek donatılı). Şu girdileri gir: ; diğerleri varsayılan. | d = 454 mm; a = 67,16 mm; c = 79,011 mm; A_s = 781,53 mm²; ρ_maks = 0,017421; ρ_min = 0,002629; A_s,mevcut = 804,25 mm²; M_r = 123,2 kN·m (± %0,1). Kaynak: Elle hesap: TS 500 7.1, M_d = 0,85·f_cd·b·a·(d − a/2); 4Ø16 ile M_r = A_s·f_yd·(d − a/2) | | |
+| 2 | “Betonarme kiriş: eğilme” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C30 / B500C, 250 × 450, M_d = 260 kN·m (çift donatılı). Şu girdileri gir: beton sınıfı = C30/37; donatı çeliği = B500C; b_w = 250 mm; h = 450 mm; c_c = 25 mm; Ø_w (etriye çapı) = Ø10; Ø (boyuna donatı çapı) = Ø20; M_d = 260 kN·m; diğerleri varsayılan. | d = 405 mm; a = 163,68 mm; A_s = 1824,8 mm²; A_s' = 234,03 mm²; ρ_maks = 0,015802 (± %0,1). Kaynak: Elle hesap: Ersoy & Özcebe çift donatı yöntemi: A_s1 = 0,85ρ_b·b·d, ΔM = M_d − M_1 | | |
+| 3 | “Betonarme kiriş: eğilme” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: Küçük moment: en az donatı belirleyici. Şu girdileri gir: beton sınıfı = C20/25; b_w = 250 mm; h = 400 mm; c_c = 25 mm; Ø (boyuna donatı çapı) = Ø12; M_d = 25 kN·m; diğerleri varsayılan. | d = 361 mm; A_s = 210,87 mm²; ρ_min = 0,002337 (± %0,1). Kaynak: Elle hesap: ρ_min = 0,8·f_ctd / f_yd (TS 500 7.3) | | |
+| 4 | “Betonarme kiriş: kesme ve etriye” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C25 / B420C, 300 × 500, V_d = 150 kN. Şu girdileri gir: ; diğerleri varsayılan. | V_cr = 106,24 kN; V_c = 84,989 kN; V_maks = 499,4 kN; A_sw/s = 392,09 mm²/m; (A_sw/s)_min = 295,71 mm²/m; s_hesap = 256,4 mm; s_maks = 227 mm; s_orta = 220 mm; s_sar = 120 mm; V_r = 160,76 kN (± %0,1). Kaynak: Elle hesap: TS 500 8.1.3–8.1.5, TBDY 2018 7.4.4 | | |
+| 5 | “Betonarme kiriş: kesme ve etriye” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C30, 400 × 600, V_d = 420 kN, N_d = 500 kN. Şu girdileri gir: beton sınıfı = C30/37; b_w = 400 mm; h = 600 mm; Ø_l (boyuna donatı çapı (en küçük)) = Ø20; Ø_w (etriye çapı) = Ø10; V_d = 420 kN; N_d = 500 kN; diğerleri varsayılan. | V_cr = 207,55 kN; V_c = 166,04 kN; V_maks = 968 kN; A_sw/s = 1264,3 mm²/m; s_hesap = 124,24 mm; s_orta = 120 mm; V_r = 428,98 kN (± %0,1). Kaynak: Elle hesap: V_cr = 0,65·f_ctd·b_w·d·(1 + 0,07·N_d/A_c) | | |
+| 6 | “Betonarme kiriş: kesme ve etriye” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: Düşük kesme: en az etriye. Şu girdileri gir: V_d = 60 kN; diğerleri varsayılan. | A_sw/s = 295,71 mm²/m; s_hesap = 339,96 mm; s_orta = 220 mm (± %0,1). Kaynak: Elle hesap: (A_sw/s)_min = 0,3·f_ctd·b_w / f_ywd | | |
+| 7 | “Betonarme kolon: N–M etkileşimi” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C30 / B420C, 400 × 400, 6Ø20 iki yüzde, N_d = 1200 kN. Şu girdileri gir: beton sınıfı = C30/37; b = 400 mm; h = 400 mm; Ø (boyuna donatı çapı) = Ø20; n_b = 3; n_h = 2; N_d = 1200 kN; M_d = 150 kN·m; diğerleri varsayılan. | A_st = 1885 mm²; N_0 = 3376,4 kN; N_t = -688,42 kN; N_b = 1204,1 kN; M_b = 236,76 kN·m; M_r = 236,68 kN·m (± %0,1). Kaynak: Elle hesap: gerinim uyumu, iki sıra donatı (dengeli durum c_b = 600d/(600 + f_yd)) | | |
+| 8 | “Betonarme kolon: N–M etkileşimi” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C25 / B500C, 300 × 600, 8Ø22, N_d = 500 kN. Şu girdileri gir: beton sınıfı = C25/30; donatı çeliği = B500C; b = 300 mm; h = 600 mm; c_c = 25 mm; Ø_w (etriye çapı) = Ø10; Ø (boyuna donatı çapı) = Ø22; n_b = 4; n_h = 2; N_d = 500 kN; M_d = 300 kN·m; diğerleri varsayılan. | A_st = 3041,1 mm²; N_0 = 3829,1 kN; N_t = -1322,2 kN; N_b = 1138,9 kN; M_b = 520,07 kN·m; M_r = 452,77 kN·m (± %0,1). Kaynak: Elle hesap: gerinim uyumu, iki sıra donatı | | |
+| 9 | “Tek doğrultuda çalışan döşeme” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: Kenar açıklık 3,6 m, h = 130 mm, g = 1,5, q = 2 kN/m². Şu girdileri gir: ; diğerleri varsayılan. | h_min = 120 mm; d = 105 mm; G = 4,75 kN/m²; p_d = 9,85 kN/m²; M_açıklık = 11,605 kN·m/m; M_mesnet = 12,766 kN·m/m; A_s,açıklık = 314,79 mm²/m; A_s,mesnet = 347,73 mm²/m; A_s,min = 210 mm²/m (± %0,1). Kaynak: Elle hesap: TS 500 11.2; M = p_d·l²/11 ve p_d·l²/10 | | |
+| 10 | “Tek doğrultuda çalışan döşeme” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: Basit mesnetli 3,0 m, C30 / B500C. Şu girdileri gir: beton sınıfı = C30/37; donatı çeliği = B500C; mesnet durumu = tek açıklık, basit mesnetli; l_k = 3 m; l_u = 7,5 m; h = 120 mm; c_c = 15 mm; Ø (ana donatı çapı) = Ø8; g_k = 2 kN/m²; q_k = 3,5 kN/m²; diğerleri varsayılan. | h_min = 120 mm; p_d = 12,6 kN/m²; M_açıklık = 14,175 kN·m/m; A_s,açıklık = 337,19 mm²/m (± %0,1). Kaynak: Elle hesap: M = p_d·l²/8 | | |
+| 11 | “Tek doğrultuda çalışan döşeme” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: Konsol 1,5 m, q = 5 kN/m². Şu girdileri gir: mesnet durumu = konsol; l_k = 1,5 m; l_u = 6 m; h = 150 mm; Ø (ana donatı çapı) = Ø12; q_k = 5 kN/m²; diğerleri varsayılan. | h_min = 125 mm; p_d = 15,35 kN/m²; M_mesnet = 17,269 kN·m/m; A_s,mesnet = 397,76 mm²/m (± %0,1). Kaynak: Elle hesap: M = p_d·l²/2, h ≥ l/12 | | |
+| 12 | “Beton karışım tasarımı” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C25/30, XC1, S3, D_maks 22,4 mm, 7 gün. Şu girdileri gir: ; diğerleri varsayılan. | f_cm = 33 MPa; (s/ç)_dayanım = 0,498; S = 202,7 kg/m³; Ç = 407,03 kg/m³; sıkışmış hava = 1,7001 %; V_a = 651,08 L; A_ince = 724,65 kg/m³; A_iri = 1000,7 kg/m³; β_cc = 0,77843; f_cm(t) = 25,688 MPa (± %0,1). Kaynak: Elle hesap: ACI 211.1 Çizelge 6.3.3 / 6.3.4 ara değer, mutlak hacim; β_cc = exp(0,25(1 − √(28/t))) | | |
+| 13 | “Beton karışım tasarımı” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C30/37, σ = 5 MPa, XC4, S2, D_maks 31,5 mm, %10 katkı, 3 gün / 10 °C. Şu girdileri gir: beton sınıfı = C30/37; standart sapma = biliniyor (Δ = 1,48·σ); σ = 5 MPa; çevresel etki sınıfı = XC4 (ıslanma – kuruma döngüsü); kıvam (çökme) sınıfı = S2 (50–90 mm); D_maks (en büyük agrega tane boyutu) = 31,5 mm; katkıyla su azaltımı = 10 %; çimento sınıfı (dayanım gelişimi) = R: CEM 42,5 R, 52,5 N / R (s = 0,20); t = 3 gün; T = 10 °C; diğerleri varsayılan. | f_cm = 37,4 MPa; (s/ç)_dayanım = 0,446; S = 167,54 kg/m³; Ç = 375,66 kg/m³; V_a = 701,05 L; A_ince = 780,27 kg/m³; β_cc = 0,56079; f_cm(t) = 20,974 MPa; t_fck = 10,282 gün (± %0,1). Kaynak: Elle hesap: f_cm = f_ck + 1,48σ; TS EN 1992-1-1 (B.10) sıcaklık düzeltmeli yaş | | |
+| 14 | “Beton karışım tasarımı” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: C40/50, XS1, S1, D_maks 16 mm (Abrams uzatması). Şu girdileri gir: beton sınıfı = C40/50; çevresel etki sınıfı = XS1 (deniz havası); kıvam (çökme) sınıfı = S1 (10–40 mm); D_maks (en büyük agrega tane boyutu) = 16 mm; diğerleri varsayılan. | f_cm = 48 MPa; (s/ç)_dayanım = 0,35173; S = 193,69 kg/m³; Ç = 550,69 kg/m³ (± %0,1). Kaynak: Elle hesap: 40 MPa üstünde s/ç = 0,42 − 0,05·ln(f/40)/ln(40/35) | | |
+| 15 | “Beton karışım tasarımı” hesabını aç (Betonarme ve yapı malzemeleri). Örnek: Dayanım gelişimi: CEM 42,5 N, 7 gün (β_cc = e^(−0,25)). Şu girdileri gir: T = 20 °C; diğerleri varsayılan. | β_cc = 0,77843 (± %0,1). Kaynak: TS EN 1992-1-1 (3.2): s = 0,25, t = 7 gün → β_cc ≈ 0,779 | | |
 
 ## HD-HEAT · Hesap doğrulama: Isı transferi
 
@@ -558,6 +781,28 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 13 | “Işınımla ısı geçişi” hesabını aç (Isı transferi). Örnek: Aynı levhalar, ε = 0,1 alüminyum kalkan. Şu girdileri gir: geometri = paralel büyük levhalar; T₁ = 526,85 °C; T₂ = 226,85 °C; ε₁ = 0,2; ε₂ = 0,7; A = 1 m²; n = 1; ε_k = 0,1; diğerleri varsayılan. | q″ = 806 W/m² (± %0,5). Kaynak: Çengel & Ghajar, Bölüm 13, ışınım kalkanı örneği (806 W/m²) | | |
 | 14 | “Toplu kapasite: ısınma ve soğuma süresi” hesabını aç (Isı transferi). Örnek: Isıl çift bağlantısı, %99'a varma. Şu girdileri gir: cisim = küre; D = 1 mm; malzeme = elle (ρ, c, λ); ρ = 8500 kg/m³; c = 320 J/kg·K; λ = 35 W/m·K; h = 210 W/m²K; T_i = 0 °C; T_∞ = 100 °C; hesap kipi = hedef sıcaklık → süre; T_h = 99 °C; diğerleri varsayılan. | t = 10 s (± %1). Kaynak: Çengel & Ghajar, Örnek 4-1 (t ≈ 10 s) | | |
 | 15 | “Toplu kapasite: ısınma ve soğuma süresi” hesabını aç (Isı transferi). Örnek: Isıl çift, τ = 1 s, 199 °C'ye varma. Şu girdileri gir: cisim = küre; D = 0,706 mm; malzeme = elle (ρ, c, λ); ρ = 8500 kg/m³; c = 400 J/kg·K; λ = 20 W/m·K; h = 400 W/m²K; T_i = 25 °C; T_∞ = 200 °C; hesap kipi = hedef sıcaklık → süre; T_h = 199 °C; diğerleri varsayılan. | τ = 1 s; t = 5,2 s (± %1). Kaynak: Incropera, Örnek 5.1 (D = 0,706 mm, t = 5,2 s) | | |
+
+## HD-HVAC · Hesap doğrulama: Isıtma, soğutma ve klima
+
+**Amaç:** Isıtma, soğutma ve klima hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Makine bölümü (Ctrl+1). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Bina ısı kaybı ve kazan gücü” hesabını aç (Isıtma, soğutma ve klima). Örnek: Ankara, 100 m² müstakil konut (varsayılan). Şu girdileri gir: ; diğerleri varsayılan. | Φ_HL = 7,6512 kW; q_A = 76,512 W/m²; Q_seç = 24 kW (± %0,1). Kaynak: Elle hesap: EN 12831 basitleştirilmiş, Φ = (ΣbUA + ΔU_KB·ΣA)·ΔT + 0,34·V̇·ΔT; TS 825 b = 0,8 / 0,5 | | |
+| 2 | “Bina ısı kaybı ve kazan gücü” hesabını aç (Isıtma, soğutma ve klima). Örnek: İstanbul dairesi, pilotili, sızıntı belirleyici. Şu girdileri gir: il (TS 2164 dış sıcaklık) = İstanbul · −3 °C · 2. bölge; A_f = 80 m²; h = 2,8 m; A_D = 80 m²; U_D = 0,5 W/m²K; A_P = 12 m²; U_P = 2,4 W/m²K; A_T = 80 m²; U_T = 0,5 W/m²K; çatı / tavan türü = düz çatı / dış havaya (b = 1,0); A_t = 80 m²; U_t = 0,7 W/m²K; döşeme türü = dış hava üstünde (pilotiler, b = 1,0); ΔU_KB (ısıl köprü payı) = 0,05 · iyi çözülmüş detaylar (EN ISO 14683); n_min = 0,3 1/h; n_50 = 6 1/h; e (rüzgâr korunma katsayısı) = çok cephe, korunaksız (e = 0,05); z = 0 %; kullanım sıcak suyu = yalnız ısıtma; diğerleri varsayılan. | Φ_HL = 5,1312 kW; V̇_s = 134,4 m³/h; Q_seç = 12 kW (± %0,1). Kaynak: Elle hesap: İstanbul T_e = −3 °C (TS 2164), V̇_s = 2·V·n₅₀·e = 134,4 m³/h > n_min·V | | |
+| 3 | “Soğutma yükü ve klima seçimi” hesabını aç (Isıtma, soğutma ve klima). Örnek: Güney cepheli 25 m² oda (varsayılan). Şu girdileri gir: ; diğerleri varsayılan. | Q_top = 2,0033 kW; SHR = 0,80716; Q_seç = 9000 BTU/h (± %0,2). Kaynak: Elle hesap: ASHRAE CLTD (13 + 1,6 K), SHGF = 344 W/m², SC·CLF = 0,6·0,75, Magnus nem oranı | | |
+| 4 | “Soğutma yükü ve klima seçimi” hesabını aç (Isıtma, soğutma ve klima). Örnek: Batı cepheli ofis, düz çatı, 6 kişi. Şu girdileri gir: A_f = 40 m²; dış cephe yönü = batı; A_D = 15 m²; A_P = 6 m²; çatı = düz çatı, güneşe açık; A_T = 40 m²; n = 6; q_ayd = 10 W/m²; P_cih = 900 W; z = 0 %; diğerleri varsayılan. | Q_D = 194,4 W; Q_T = 473,6 W; Q_güneş = 1838,7 W (± %0,1). Kaynak: Elle hesap: ASHRAE CLTD batı duvar 20 K, düz çatı 28 K; SHGF batı 681 W/m² | | |
+| 5 | “Panel radyatör seçimi” hesabını aç (Isıtma, soğutma ve klima). Örnek: Tip 22 / 600, 70/55/20 °C (varsayılan). Şu girdileri gir: ; diğerleri varsayılan. | ΔT_ln = 42,055 K; q = 1203,5 W; L_gerek = 1246,3 mm; L_seç = 1400 mm (± %0,1). Kaynak: Elle hesap: EN 442, ΔT_ln = 15/ln(50/35) = 42,06 K, q = q₅₀·(ΔT/50)^1,33 | | |
+| 6 | “Panel radyatör seçimi” hesabını aç (Isıtma, soğutma ve klima). Örnek: Katalog: 1515 W'lık panel 90/70/20 °C'de. Şu girdileri gir: Φ = 1515 W; radyatör tipi = elle (q₅₀ ve n); q_50 = 1515 W/m; n = 1,33; T_g = 90 °C; T_d = 70 °C; T_i = 20 °C; diğerleri varsayılan. | f = 1,2586; q = 1906,8 W (± %0,2). Kaynak: EN 442 dönüşümü: ΔT_ln(90/70/20) = 59,44 K, f = (59,44/50)^1,33 = 1,259 (katalog dönüşüm tabloları) | | |
+| 7 | “Yerden ısıtma” hesabını aç (Isıtma, soğutma ve klima). Örnek: EN 1264 temel karakteristik: 100 W/m² ↔ 9 K. Şu girdileri gir: Φ = 2000 W; A_F = 20 m²; diğerleri varsayılan. | θ_F,m = 29 °C; q_G = 100 W/m² (± %0,3). Kaynak: TS EN 1264-2: q = 8,92·(θ_F,m − θ_i)^1,1; 29 °C / 20 °C sınır eğrisinde q_G = 100 W/m² | | |
+| 8 | “Yerden ısıtma” hesabını aç (Isıtma, soğutma ve klima). Örnek: Seramik, T = 150 mm, 16 mm boru (varsayılan). Şu girdileri gir: ; diğerleri varsayılan. | q = 60 W/m²; K_H = 5,1855 W/m²K; Δθ_H = 11,571 K (± %0,3). Kaynak: Elle hesap: EN 1264-2 A tipi, B = 6,7; a_B = 0,9822, a_T^−1, a_u^0, a_D^−1 (Ek A çizelgeleri, R = 0,01) | | |
+| 9 | “Isıtma tesisatı pompası ve genleşme tankı” hesabını aç (Isıtma, soğutma ve klima). Örnek: 25 kW, 70/50 °C, DN 25 çelik (varsayılan). Şu girdileri gir: ; diğerleri varsayılan. | V̇ = 1,0935 m³/h; DN = 25; R = 134,12 Pa/m; V_n = 23,02 L (± %1). Kaynak: Elle hesap (ayrı betik): ρ = 983,3, μ = 0,467 mPa·s (60 °C), Swamee–Jain; EN 12828 V_n = (V_e + V_WR)(p_e+1)/(p_e−p_0) | | |
+| 10 | “Isıtma tesisatı pompası ve genleşme tankı” hesabını aç (Isıtma, soğutma ve klima). Örnek: Genleşme katsayısı 70 °C: %2,27. Şu girdileri gir: ; diğerleri varsayılan. | e = 2,27 %; V_e = 5,675 L (± %0,5). Kaynak: Recknagel / genleşme kabı üretici tabloları: suyun 10 → 70 °C genleşmesi %2,27 | | |
+| 11 | “Isı pompası: COP, SCOP ve maliyet” hesabını aç (Isıtma, soğutma ve klima). Örnek: Carnot COP: W35 / A−10, yaklaşma 5 / 8 K. Şu girdileri gir: ; diğerleri varsayılan. | COP_C = 5,3991; COP_t = 2,9695; COP_A = 4,2008 (± %0,1). Kaynak: Çengel & Boles: COP_C = T_H/(T_H − T_L); T_H = 40 °C, T_L = −18 °C (tasarım), −1 °C (A7) | | |
+| 12 | “Isı pompası: COP, SCOP ve maliyet” hesabını aç (Isıtma, soğutma ve klima). Örnek: EN 14825 ortalama iklim, 10 kW bina, 12 kW ısı pompası. Şu girdileri gir: ; diğerleri varsayılan. | Q_yıl = 20656 kWh; SCOP = 4,1759; T_iv = -4,4669 °C (± %0,3). Kaynak: Elle hesap (ayrı betik): EN 14825 bin saatleri, PLR = (16 − T_j)/26, T_g = 20 + 15·PLR^(1/1,3) | | |
+| 13 | “Güneşli su ısıtıcı” hesabını aç (Isıtma, soğutma ve klima). Örnek: Ankara, 4 kişi, 2 düz kolektör (4 m²). Şu girdileri gir: boyutlandırma = kolektör sayısı belli; n_k = 2; diğerleri varsayılan. | Q_g = 7,6758 kWh/gün; V_d = 300 L; f = 80,61 % (± %1). Kaynak: Elle hesap (ayrı betik): Duffie–Beckman eğik yüzey + EN 15316-4-3 f-chart (1,029Y − 0,065X − …) | | |
+| 14 | “Güneşli su ısıtıcı” hesabını aç (Isıtma, soğutma ve klima). Örnek: Kolektör verim eğrisi, ΔT = 50 K, G = 800. Şu girdileri gir: T_sc = 80 °C; T_ş = 20 °C; kolektör tipi = elle (η₀, a₁, a₂); η_0 = 0,8; a_1 = 3,5 W/m²K; a_2 = 0,015 W/m²K²; diğerleri varsayılan. | η = 60,595 % (± %0,1). Kaynak: EN ISO 9806: η = η₀ − a₁·ΔT/G − a₂·ΔT²/G; ΔT = (80 + 20)/2 − 11,875 (Ankara yıllık ort.) = 38,1 K | | |
 
 ## HD-MANUF · Hesap doğrulama: İmalat
 
@@ -602,6 +847,10 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 2 | “Çelik kütüphanesi” hesabını aç (Malzemeler). Örnek: S355J2 akma dayanımı. Şu girdileri gir: malzeme = S355J2 · 1.0577; S = 2; diğerleri varsayılan. | R_p0,2 = 355 MPa; σ_em = 177,5 MPa (± %1e-07). Kaynak: EN 10025-2 (t ≤ 16 mm) | | |
 | 3 | “Çelik kütüphanesi” hesabını aç (Malzemeler). Örnek: 42CrMo4 +QT akma dayanımı. Şu girdileri gir: malzeme = 42CrMo4 · 1.7225; S = 2; diğerleri varsayılan. | R_p0,2 = 750 MPa; σ_em = 375 MPa (± %1e-07). Kaynak: EN 10083-3 (16 < d ≤ 40 mm) | | |
 | 4 | “Çelik kütüphanesi” hesabını aç (Malzemeler). Örnek: 1.4301 akma dayanımı. Şu girdileri gir: malzeme = X5CrNi18-10 · 1.4301; S = 2; diğerleri varsayılan. | R_p0,2 = 230 MPa; σ_em = 115 MPa (± %1e-07). Kaynak: EN 10088-2 | | |
+| 5 | “Alüminyum, bakır, titanyum ve plastik” hesabını aç (Malzemeler). Örnek: EN AW-6082 T6 profil akma dayanımı. Şu girdileri gir: malzeme = EN AW-6082 T6 · alüminyum; S = 2; diğerleri varsayılan. | R_p0,2 = 250 MPa; R_m = 290 MPa; σ_em = 125 MPa (± %1e-07). Kaynak: EN 755-2:2016 tablo, 6082 T6 açık profil e ≤ 5 mm: R_p0,2 ≥ 250, R_m ≥ 290 MPa | | |
+| 6 | “Alüminyum, bakır, titanyum ve plastik” hesabını aç (Malzemeler). Örnek: Ti-6Al-4V tavlı akma dayanımı. Şu girdileri gir: malzeme = Ti-6Al-4V tavlı · titanyum; S = 1,5; diğerleri varsayılan. | R_p0,2 = 828 MPa; R_m = 895 MPa; σ_em = 552 MPa (± %1e-07). Kaynak: ASTM B348 Grade 5: R_p0,2 ≥ 828 MPa (120 ksi), R_m ≥ 895 MPa (130 ksi) | | |
+| 7 | “Alüminyum, bakır, titanyum ve plastik” hesabını aç (Malzemeler). Örnek: CuAl10Fe5Ni5-C kum döküm. Şu girdileri gir: malzeme = CuAl10Fe5Ni5-C GS (kum döküm) · bakır; S = 2; diğerleri varsayılan. | R_p0,2 = 250 MPa; R_m = 600 MPa; A = 13 % (± %1e-07). Kaynak: EN 1982:2017, CC333G GS: R_p0,2 ≥ 250, R_m ≥ 600 MPa, A ≥ %13 | | |
+| 8 | “Alüminyum, bakır, titanyum ve plastik” hesabını aç (Malzemeler). Örnek: Alüminyum kayma modülü. Şu girdileri gir: malzeme = EN AW-6082 T6 · alüminyum; S = 1; diğerleri varsayılan. | G = 26,316 GPa (± %0,01). Kaynak: Elle: G = E / 2(1 + ν) = 70 / (2 · 1,33) = 26,316 GPa | | |
 
 ## HD-POWER · Hesap doğrulama: Elektrik tesisatı ve güç
 
@@ -670,11 +919,48 @@ Kullanım: her adımdaki işlemi yapın, sonucu beklenenle karşılaştırın. *
 | 20 | “Pil ömrü (gömülü sistem)” hesabını aç (Elektronik devreler). Örnek: Sensör düğümü, %80 kullanılabilir, %2/ay. Şu girdileri gir: C = 2000 mAh; k_kul = 80 %; s_d = 2 %/ay; k_P = 1; T = 60 s; I_a = 20 mA; t_a = 0,5 s; I_tx = 120 mA; t_tx = 0,1 s; I_s = 10 µA; diğerleri varsayılan. | I_sd = 55,556 µA; t = 3702,7 h (± %0,1). Kaynak: Elle hesap: I_sd = 2000·0,02/720 = 0,05556 mA; 1600 / (0,37657 + 0,05556) = 3702,7 h | | |
 | 21 | “MOSFET kayıpları ve ısınma” hesabını aç (Elektronik devreler). Örnek: 24 V, 5 A, 100 kHz. Şu girdileri gir: V_DS = 24 V; I_D = 5 A; D = 50 %; R_DS(on) = 10 mΩ; k_T = 1,5; f_sw = 100 kHz; t_r = 20 ns; t_f = 20 ns; C_oss = 500 pF; Q_g = 30 nC; V_GS = 10 V; R_θja = 40 K/W; T_a = 40 °C; diğerleri varsayılan. | P_ilt = 0,1875 W; P_sw = 0,24 W; P_oss = 0,0144 W; P_top = 0,4419 W; T_j = 57,676 °C; P_g = 0,03 W; I_g = 3 mA (± %0,1). Kaynak: Elle hesap (Vishay AN608A bağıntıları): 25·0,015·0,5; ½·24·5·40 ns·100 kHz; ½·500 pF·24²·100 kHz | | |
 
+## HD-STATS · Hesap doğrulama: Ölçme ve veri değerlendirme
+
+**Amaç:** Ölçme ve veri değerlendirme hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Matematik ve Bilgisayar bölümü (Ctrl+3). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Ölçüm serisi ve Chauvenet” hesabını aç (Ölçme ve veri değerlendirme). Örnek: Taylor örneği: 1,8 atılır. Şu girdileri gir: x_i = [3,8; 3,5; 3,9; 3,9; 3,4; 1,8]; Aykırı değer eleme = Chauvenet; Güven düzeyi = %95; a = 0; diğerleri varsayılan. | n' = 5; x̄ = 3,7; s = 0,23452; t = 2,7764; ±Δ = 0,29119 (± %0,2). Kaynak: J. R. Taylor, An Introduction to Error Analysis, 2. bs., örnek 6.2 (x̄ = 3,7, σ ≈ 0,24); t(0,975; 4) = 2,776 Student-t tablosu; s ve Δ elle | | |
+| 2 | “Ölçüm serisi ve Chauvenet” hesabını aç (Ölçme ve veri değerlendirme). Örnek: Elemesiz, B türü katkılı. Şu girdileri gir: x_i = [10; 10,2; 9,9; 10,1; 10,3; 9,8; 10; 10,1; 9,9; 10,2]; Aykırı değer eleme = Yok; Güven düzeyi = %95; a = 0,05; k (Kapsam katsayısı) = k = 2  (≈ %95); diğerleri varsayılan. | x̄ = 10,05; s = 0,15811; t = 2,2622; u_B = 0,028868; u_c = 0,057735; U = 0,11547 (± %0,2). Kaynak: Elle hesap: Σ(x−x̄)² = 0,225, s = √(0,225/9); t(0,975; 9) = 2,262 (tablo); u_B = 0,05/√3, u_c = √(0,05² + 0,02887²) | | |
+| 3 | “Belirsizlik yayılımı (GUM)” hesabını aç (Ölçme ve veri değerlendirme). Örnek: Güç P = V²/R. Şu girdileri gir: y = f = a^2/b; a = 12; u(a) = 0,05; b = 4,7; u(b) = 0,047; k (Kapsam katsayısı) = k = 2  (≈ %95); diğerleri varsayılan. | y = 30,638; u_c = 0,39882; u_c/y = 1,3017 %; U = 0,79764; p_a = 40,984 %; p_b = 59,016 % (± %0,1). Kaynak: Elle hesap: ∂P/∂V = 2V/R = 5,1064, ∂P/∂R = −V²/R² = −6,5188; u = √(0,25532² + 0,30638²); bağıl = √((2·0,05/12)² + (0,047/4,7)²) | | |
+| 4 | “Belirsizlik yayılımı (GUM)” hesabını aç (Ölçme ve veri değerlendirme). Örnek: Silindir yoğunluğu ρ = 4m/(πd²h). Şu girdileri gir: y = f = 4*a/(pi*b^2*c); a = 100; u(a) = 0,1; b = 20; u(b) = 0,02; c = 40; u(c) = 0,05; diğerleri varsayılan. | y = 0,0079577; u_c/y = 0,25617 % (± %0,1). Kaynak: Elle hesap (çarpım kuralı): u/ρ = √((0,1/100)² + (2·0,02/20)² + (0,05/40)²) = 0,25617 % | | |
+
+## HD-NUMERIC · Hesap doğrulama: Sayısal analiz
+
+**Amaç:** Sayısal analiz hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Matematik ve Bilgisayar bölümü (Ctrl+3). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Sayısal integral” hesabını aç (Sayısal analiz). Örnek: Polinom, n = 4. Şu girdileri gir: f(x) = 0.2+25*x-200*x^2+675*x^3-900*x^4+400*x^5; a = 0; b = 0,8; Yöntem = Simpson 1/3 (bileşik); n = 4; diğerleri varsayılan. | I_ref = 1,6405; I_T = 1,4848; I_S = 1,6235 (± %0,1). Kaynak: Chapra & Canale, Numerical Methods for Engineers, örnek 21.2 (yamuk n = 4: 1,4848) ve 21.5 (Simpson n = 4: 1,623467); tam değer 1,640533 | | |
+| 2 | “Sayısal integral” hesabını aç (Sayısal analiz). Örnek: ∫ sin x, 0…π. Şu girdileri gir: f(x) = sin(x); a = 0; b = 3,14159; Yöntem = Gauss–Legendre; n = 4; n_G = 3; diğerleri varsayılan. | I_ref = 2; I_T = 1,8961; I_S = 2,0046; I_G = 2,0014 (± %0,05). Kaynak: Elle hesap: yamuk (π/8)·2·(√2/2 + 1 + √2/2); Simpson (π/12)·(4√2 + 2); Gauss 3 nokta (π/2)(8/9 + 10/9·sin(π/2·(1 − √0,6))) | | |
+| 3 | “Kök bulma” hesabını aç (Sayısal analiz). Örnek: e⁻ˣ − x = 0, Newton. Şu girdileri gir: f(x) = exp(-x) - x; Yöntem = Newton–Raphson; a = 0; diğerleri varsayılan. | x* = 0,56714 (± %1e-05). Kaynak: Chapra & Canale, örnek 6.3 (kök 0,56714329) | | |
+| 4 | “Kök bulma” hesabını aç (Sayısal analiz). Örnek: x³ − x − 2, ikiye bölme. Şu girdileri gir: f(x) = x^3 - x - 2; Yöntem = İkiye bölme; a = 1; b = 2; d = 10; N = 100; diğerleri varsayılan. | x* = 1,5214 (± %1e-06). Kaynak: Burden & Faires, Numerical Analysis, 2.1 alıştırması; Cardano ile elle: x = ∛(1 + √(26/27)) + ∛(1 − √(26/27)) = 1,5213797 | | |
+| 5 | “Kök bulma” hesabını aç (Sayısal analiz). Örnek: cos x − x, kiriş. Şu girdileri gir: f(x) = cos(x) - x; Yöntem = Kiriş (sekant); a = 0,5; b = 0,7854; diğerleri varsayılan. | x* = 0,73909 (± %1e-06). Kaynak: Burden & Faires, Numerical Analysis, örnek 2.3.3 (p = 0,7390851332) | | |
+
+## HD-LINALG · Hesap doğrulama: Lineer cebir
+
+**Amaç:** Lineer cebir hesaplarının bağımsız kaynaklı örneklerle aynı sonucu verdiğini elle doğrulamak.  
+**Ön koşul:** Uygulama açık, Matematik ve Bilgisayar bölümü (Ctrl+3). Girdiler “Hesapta aç” ile (F9 doğrulama penceresi) ya da elle girilir.
+
+| # | Yapılacak işlem | Beklenen sonuç | Sonuç | Not |
+|---|---|---|---|---|
+| 1 | “Doğrusal denklem takımı” hesabını aç (Lineer cebir). Örnek: 3×3 Gauss eliminasyonu. Şu girdileri gir: ; diğerleri varsayılan. | x_1 = 3; ‖x‖ = 8,0156; det A = 210,35; r = 3 (± %0,01). Kaynak: Chapra & Canale, Numerical Methods for Engineers, örnek 9.5 (x = 3; −2,5; 7); det ve ‖x‖ elle (kofaktör açılımı: 3·69,94 + 0,1·1,09 − 0,2·(−2,12)) | | |
+| 2 | “Doğrusal denklem takımı” hesabını aç (Lineer cebir). Örnek: 2×2. Şu girdileri gir: A = [2 1; 1 3]; b = [3; 5]; diğerleri varsayılan. | x_1 = 0,8; ‖x‖ = 1,6125; det A = 5; κ₂ = 2,618 (± %0,001). Kaynak: Elle hesap: Cramer x = (4/5, 7/5); κ₂ = λ_max/λ_min = (5+√5)/(5−√5) (simetrik) | | |
+| 3 | “Özdeğerler” hesabını aç (Lineer cebir). Örnek: Simetrik 3×3. Şu girdileri gir: ; diğerleri varsayılan. | ρ(A) = 11; tr A = 14; det A = 22 (± %0,0001). Kaynak: Elle hesap: blok [2] ve [[3, 4], [4, 9]] → λ = 2; 1; 11 (λ² − 12λ + 11 = 0) | | |
+| 4 | “Özdeğerler” hesabını aç (Lineer cebir). Örnek: Simetrik olmayan 2×2. Şu girdileri gir: A = [4 1; 2 3]; diğerleri varsayılan. | ρ(A) = 5; tr A = 7; det A = 10 (± %0,0001). Kaynak: Elle hesap: λ² − 7λ + 10 = 0 → λ = 5; 2 | | |
+
 ## Özet ve onay
 
 | Toplam adım | Geçti | Kaldı | Atlandı |
 |---|---|---|---|
-| 293 | | | |
+| 426 | | | |
 
 | | Ad soyad | İmza | Tarih |
 |---|---|---|---|

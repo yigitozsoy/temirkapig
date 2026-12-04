@@ -1,4 +1,5 @@
-"""Proje dosyası (.tmrkpg): açık hesap, hesapların girdileri, sabitlenen karşılaştırma girdileri ve not.
+"""Proje dosyası (.tmrkpg): açık hesap, hesapların girdileri, sabitlenen karşılaştırma girdileri, not, denklem çözücü
+ve hesaplar arası bağlar ("links": {hedef: {girdi: [kaynak, çıktı]}}).
 
 Biçim UTF-8 JSON; sonuçlar yazılmaz (açılınca yeniden hesaplanır, hesap düzeltmeleri eski dosyalara da yansır).
 Bilinmeyen hesap / girdi anahtarları sessizce atlanır, eksik girdiler varsayılana döner."""
@@ -47,7 +48,9 @@ def _solver(st):
     return out
 
 
-def dump(current, inputs, pins=None, note="", solver=None):
+def dump(current, inputs, pins=None, note="", solver=None, links=None):
+    from . import links as _links
+    lk = _links.clean(links or {})
     return {
         "format": FORMAT, "version": VERSION, "app": __version__,
         "calc": current,
@@ -55,6 +58,7 @@ def dump(current, inputs, pins=None, note="", solver=None):
         "pins": {cid: v for cid, v in ((cid, _clean(cid, v)) for cid, v in (pins or {}).items()) if v},
         "note": note or "",
         **({"solver": _solver(solver)} if solver and str(solver.get("text") or "").strip() else {}),
+        **({"links": lk} if lk else {}),
     }
 
 
@@ -83,7 +87,9 @@ def load(path):
     cur = d.get("calc")
     if cur not in calc.BY_ID:
         cur = next(iter(inputs), None)
-    return {"calc": cur, "inputs": inputs, "pins": pins, "note": str(d.get("note") or ""), "solver": _solver(d.get("solver"))}
+    from . import links as _links
+    return {"calc": cur, "inputs": inputs, "pins": pins, "note": str(d.get("note") or ""), "solver": _solver(d.get("solver")),
+            "links": _links.clean(d.get("links") or {})}
 
 
 def title(path):

@@ -80,6 +80,7 @@ class NumBox(QDoubleSpinBox):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)     # tekerlek odak almasın, paneli kaydırsın
         self.setKeyboardTracking(True)
         self.range_tip = ""
+        self.field_unit = ""            # alanın birimi: "5 kN" gibi yazılan değer buna çevrilir
 
     # -- metin <-> sayı
     def textFromValue(self, v):
@@ -98,26 +99,38 @@ class NumBox(QDoubleSpinBox):
             s = s.rstrip()[:-len(suf.strip())]
         return s.strip()
 
+    def _parse(self, s):
+        """İfade + isteğe bağlı birim ('5 kN', '3 bar', '2*pi m'): alan birimine çevrilmiş sayı ya da None."""
+        x = parse_expr(s)
+        if x is not None:
+            return x
+        from . import units
+        num, u = units.split_unit(s)
+        if u is None:
+            return None
+        x = parse_expr(num)
+        return None if x is None else units.to_field(x, u, self.field_unit)
+
     def validate(self, text, pos):
         s = self._core(text)
         if not s:
             return QValidator.State.Intermediate, text, pos
-        if not _CHARS.match(s):
+        if len(s) > 200:
             return QValidator.State.Invalid, text, pos
-        if parse_expr(s) is None:
-            return QValidator.State.Intermediate, text, pos
+        if self._parse(s) is None:
+            return QValidator.State.Intermediate, text, pos       # birim yazılıyor olabilir ("5 k" → "5 kN")
         return QValidator.State.Acceptable, text, pos
 
     def valueFromText(self, text):
-        x = parse_expr(self._core(text))
+        x = self._parse(self._core(text))
         return self.value() if x is None else x
 
     def fixup(self, text):
         return text
 
     def raw(self):
-        """Kutudaki ifadenin değeri (sınıra çekilmeden); yoksa None."""
-        return parse_expr(self._core(self.lineEdit().text()))
+        """Kutudaki ifadenin değeri (sınıra çekilmeden, alan biriminde); yoksa None."""
+        return self._parse(self._core(self.lineEdit().text()))
 
     def _finish(self, raw):
         if raw is not None and (raw < self.minimum() - 1e-12 or raw > self.maximum() + 1e-12):
@@ -206,10 +219,18 @@ class ScrubLabel(QLabel):
         self.box = box
         self._x0 = None
         self._moved = False
+        self.menu_cb = None             # menu_cb(global_pos): sağ tık menüsü (bağla / aktar)
         self.setCursor(Qt.CursorShape.SizeHorCursor)
 
+    def contextMenuEvent(self, e):
+        if self.menu_cb is not None:
+            self.menu_cb(e.globalPos())
+            e.accept()
+            return
+        super().contextMenuEvent(e)
+
     def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
+        if e.button() == Qt.MouseButton.LeftButton and self.box.isEnabled():
             self._x0, self._v0, self._moved = e.globalPosition().x(), self.box.value(), False
             e.accept()
             return

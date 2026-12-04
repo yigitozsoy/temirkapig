@@ -1,10 +1,12 @@
 """Diyagram ve malzeme hesaplarının 2B çizimleri: Moody (log–log), demir–sementit faz diyagramı, TTT / CCT,
-psikrometrik diyagram, çelik kütüphanesi (R_m – A dağılımı + gerilme–uzama eğrisi)."""
+psikrometrik diyagram, çelik kütüphanesi (R_m – A dağılımı + gerilme–uzama eğrisi), demir dışı / plastik kütüphanesi
+(R_m – ρ, Ashby tipi)."""
 import math
 
 from PyQt6.QtCore import Qt
 
 from .calc import charts as C
+from .calc.alloy_data import ALLOYS, CATS as ALLOY_CATS
 from .calc.materials import CAT_EN, steel
 from .calc.steel_data import CATS, STEELS
 
@@ -436,9 +438,18 @@ def steel_lib(ctx):
         _mark(ctx, x1 - 200, ly, mk)
         ctx.text(x1 - 190, ly, nm, None, "l", 8)
         ly += 16
-    # sağ: gerilme – uzama eğrisi (idealize)
+    _sigma_eps(ctx, m, r, f"{m['product']} · {m['state']}", "hb")
+    ctx.text(500, 600, ctx.val("cat") + "  ·  " + _tr(ctx, "kaynak: ", "weld: ") + ctx.val("weld").split(" · ")[0]
+             + "  ·  " + _tr(ctx, "korozyon: ", "corrosion: ") + ctx.val("corr").split(" · ")[0], "weld", "c", 9.5)
+    ctx.part("rm", px, py, px + 40, py + 40)
+    ctx.part("cat", x0 + 60, y1 + 40, x0 + 100, y1 + 70)
+    ctx.part("weld", 500, 600, 460, 585)
+
+
+def _sigma_eps(ctx, m, r, title, hard_key):
+    """Sağda idealize gerilme–uzama eğrisi (R_p, R_m, A, σ_em); akma oranı 1'de doğrusal gevrek kopma."""
     gx0, gx1, gy0, gy1 = 650, 960, 520, 90
-    smax = max(m["rm"] * 1.15, 300)
+    smax = max(m["rm"] * 1.15, 30 if m["rm"] < 150 else 300)
     emax = max(m["A"] * 1.15, 3)
     GX = linmap(0, emax, gx0, gx1)
     GY = linmap(0, smax, gy0, gy1)
@@ -447,35 +458,88 @@ def steel_lib(ctx):
     ctx.text(gx1 + 18, gy0 + 16, "ε, %", None, "r", 9.5)
     ctx.text(gx0, gy1 - 30, "σ, MPa", None, "c", 9.5)
     ey = m["rp"] / (m["E"] * 1000) * 100
-    eu = max(ey * 2, min(m["A"] * 0.55, m["A"] - 0.2)) if m["A"] > 0.5 else ey * 1.3
-    ef = max(m["A"], eu * 1.02)
-    pts = [(0, 0), (ey, m["rp"])]
-    for k in range(1, 21):
-        f = k / 20
-        pts.append((ey + (eu - ey) * f, m["rp"] + (m["rm"] - m["rp"]) * (1 - (1 - f) ** 2.2)))
-    for k in range(1, 11):
-        f = k / 10
-        pts.append((eu + (ef - eu) * f, m["rm"] * (1 - 0.12 * f ** 1.6)))
-    _pl(ctx, [(GX(e), GY(s)) for e, s in pts], "rm", "ink", w=2.2)
-    ctx.line(gx0, GY(m["rp"]), GX(ey), GY(m["rp"]), "rp", "faint", style=DASH)
-    ctx.text(gx0 - 6, GY(m["rp"]), str(m["rp"]), "rp", "r", 8.5)
+    if m["rp"] >= m["rm"]:                                          # akma yok: doğrusala yakın, kopmaya kadar
+        ef = max(m["A"], ey)
+        eu = ef
+        pts = [(0, 0), (ey * 0.7, m["rm"] * 0.7)]
+        pts += [(ey * 0.7 + (ef - ey * 0.7) * k / 10, m["rm"] * (0.7 + 0.3 * (k / 10) ** 0.8)) for k in range(1, 11)]
+    else:
+        eu = max(ey * 2, min(m["A"] * 0.55, m["A"] - 0.2)) if m["A"] > 0.5 else ey * 1.3
+        ef = max(m["A"], eu * 1.02)
+        pts = [(0, 0), (ey, m["rp"])]
+        for k in range(1, 21):
+            f = k / 20
+            pts.append((ey + (eu - ey) * f, m["rp"] + (m["rm"] - m["rp"]) * (1 - (1 - f) ** 2.2)))
+        for k in range(1, 11):
+            f = k / 10
+            pts.append((eu + (ef - eu) * f, m["rm"] * (1 - 0.12 * f ** 1.6)))
+    _pl(ctx, [(GX(e), GY(s_)) for e, s_ in pts], "rm", "ink", w=2.2)
+    ctx.line(gx0, GY(m["rp"]), GX(min(ey, ef)), GY(m["rp"]), "rp", "faint", style=DASH)
+    if m["rp"] < m["rm"]:
+        ctx.text(gx0 - 6, GY(m["rp"]), _n(m["rp"]), "rp", "r", 8.5)
     ctx.line(gx0, GY(m["rm"]), GX(eu), GY(m["rm"]), "rm", "faint", style=DASH)
-    ctx.text(gx0 - 6, GY(m["rm"]), str(m["rm"]), "rm", "r", 8.5)
+    ctx.text(gx0 - 6, GY(m["rm"]), _n(m["rm"]), "rm", "r", 8.5)
     ctx.line(gx0, GY(r["sall"]), gx1, GY(r["sall"]), "sall", "line", style=DOT)
     ctx.text(gx1, GY(r["sall"]) - 10, ctx.lab("sall"), "sall", "r", 9)
     ctx.line(GX(ef), GY(pts[-1][1]), GX(ef), gy0, "A", "faint", style=DASH)
-    ctx.text(GX(ef), gy0 + 14, f"A = {m['A']} %", "A", "c", 8.5)
-    ctx.text((gx0 + gx1) / 2, gy1 - 50, f"{m['product']} · {m['state']}", None, "c", 11, "ink", True)
-    ctx.text((gx0 + gx1) / 2, gy0 + 42, ctx.lab("E") + "  ·  " + ctx.lab("hb"), "E", "c", 9)
-    ctx.text(500, 600, ctx.val("cat") + "  ·  " + _tr(ctx, "kaynak: ", "weld: ") + ctx.val("weld").split(" · ")[0]
-             + "  ·  " + _tr(ctx, "korozyon: ", "corrosion: ") + ctx.val("corr").split(" · ")[0], "weld", "c", 9.5)
-    ctx.part("rm", px, py, px + 40, py + 40)
-    ctx.part("cat", x0 + 60, y1 + 40, x0 + 100, y1 + 70)
+    ctx.text(GX(ef), gy0 + 14, f"A = {_n(m['A'])} %", "A", "c", 8.5)
+    ctx.text((gx0 + gx1) / 2, gy1 - 50, title, None, "c", 11, "ink", True)
+    ctx.text((gx0 + gx1) / 2, gy0 + 42, ctx.lab("E") + "  ·  " + ctx.lab(hard_key), "E", "c", 9)
     ctx.part("rp", GX(ey), GY(m["rp"]), GX(ey) + 40, GY(m["rp"]) + 40)
     ctx.part("sall", gx1 - 60, GY(r["sall"]), gx1 - 90, GY(r["sall"]) + 30)
     ctx.part("A", GX(ef), gy0, GX(ef) - 30, gy0 - 40)
     ctx.part("E", GX(ey / 2), GY(m["rp"] / 2), GX(ey / 2) + 40, GY(m["rp"] / 2) + 30)
+
+
+ALLOY_MARK = {"al": 0, "cu": 1, "ti": 2, "pl": 3}
+
+
+def alloy_lib(ctx):
+    """Sol: R_m – ρ (log–log, Ashby tipi), çelikler gri arka plan, eş özgül dayanım çizgileri; sağ: σ–ε."""
+    r = ctx.r
+    m = r["m"]
+    x0, x1, y0, y1 = 80, 560, 520, 70
+    X = logmap(0.8, 10, x0, x1)
+    Y = logmap(10, 3000, y0, y1)
+    for k in (1, 2, 3, 5, 8, 10):
+        ctx.line(X(k), y0, X(k), y1, None, "faint", w=0.4)
+        ctx.text(X(k), y0 + 14, str(k), None, "c", 8.5)
+    for k in (10, 20, 50, 100, 200, 500, 1000, 2000, 3000):
+        ctx.line(x0, Y(k), x1, Y(k), None, "faint", w=0.4)
+        ctx.text(x0 - 6, Y(k), str(k), None, "r", 8.5)
+    for sp in (10, 30, 100, 300):                                   # R_m / ρ = sabit (kN·m/kg)
+        a, b = max(0.8, 10 / sp), min(10, 3000 / sp)
+        if a < b:
+            ctx.line(X(a), Y(sp * a), X(b), Y(sp * b), None, "faint", style=DOT)
+            ctx.text(X(b) - 4, Y(sp * b) + 10, f"{sp}", None, "r", 7.5)
+    _frame(ctx, x0, y0, x1, y1)
+    ctx.text((x0 + x1) / 2, y0 + 34, _tr(ctx, "yoğunluk  ρ, g/cm³", "density  ρ, g/cm³"), None, "c", 10)
+    ctx.text(x0 - 40, y1 - 18, "R_m, MPa", None, "c", 10)
+    for s_ in STEELS:
+        ctx.circle(X(s_["density"]), Y(s_["rm"]), 2.2, None, "faint", "faint")
+    for a_ in ALLOYS:
+        _mark(ctx, X(a_["density"]), Y(a_["rm"]), ALLOY_MARK[a_["cat"]], "cat" if a_["cat"] == m["cat"] else None)
+    px, py = X(m["density"]), Y(m["rm"])
+    _mark(ctx, px, py, ALLOY_MARK[m["cat"]], "rm", True)
+    ctx.text(px + 10, py - 14, m["product"], "rm", "l" if px < x1 - 120 else "r", 10.5, "ink", True)
+    ly = y0 - 16 * 5
+    for cat, mk in ALLOY_MARK.items():
+        _mark(ctx, x1 - 170, ly, mk)
+        ctx.text(x1 - 160, ly, ALLOY_CATS[cat][0 if ctx.is_tr else 1], None, "l", 8)
+        ly += 16
+    ctx.circle(x1 - 170, ly, 2.2, None, "faint", "faint")
+    ctx.text(x1 - 160, ly, _tr(ctx, "çelikler (karşılaştırma)", "steels (reference)"), None, "l", 8)
+    ctx.text(x0 + 8, y1 + 14, _tr(ctx, "noktalı: R_m/ρ, kN·m/kg", "dotted: R_m/ρ, kN·m/kg"), None, "l", 8)
+    _sigma_eps(ctx, m, r, m["product"] + (f" · {m['state']}" if m["state"] != "—" else ""), "hard")
+    ctx.text(500, 600, ctx.val("cat") + "  ·  " + _tr(ctx, "kaynak: ", "weld: ") + ctx.val("weld")
+             + "  ·  " + _tr(ctx, "korozyon: ", "corrosion: ") + ctx.val("corr") + "  ·  T_maks " + ctx.val("tmax"),
+             "weld", "c", 9.5)
+    ctx.part("rm", px, py, px + 40, py + 40)
+    cy = y0 - 80 + 16 * list(ALLOY_MARK).index(m["cat"])
+    ctx.part("cat", x1 - 176, cy, x1 - 230, cy - 30)
     ctx.part("weld", 500, 600, 460, 585)
+    ctx.part("tmax", 595, 600, 635, 570)
+    ctx.part("hard", 805, 562, 845, 540)
 
 
 CHART_DIAGRAMS = {
@@ -484,4 +548,5 @@ CHART_DIAGRAMS = {
     "ttt_cct": (ttt_cct, ["rate", "F", "P", "B", "M", "RA", "HV", "Ms", "A3", "vcr"]),
     "psychro": (psychro, ["W", "h", "tdp", "twb", "v"]),
     "steel_lib": (steel_lib, ["rm", "rp", "A", "E", "sall", "cat", "weld"]),
+    "alloy_lib": (alloy_lib, ["rm", "rp", "A", "E", "sall", "cat", "weld", "tmax", "hard"]),
 }

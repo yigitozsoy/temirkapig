@@ -198,7 +198,8 @@ SPRING_MATS = [   # ad, G GPa, E GPa, ρ, A, B (R_m ≈ A − B·log d), dinamik
     (("Yağda sertleştirilmiş VDSiCr", "Oil-hardened VDSiCr"), 79.5, 206, 7850, 2230, 470, 1.15),
     (("Paslanmaz 1.4310 (EN 10270-3)", "Stainless 1.4310 (EN 10270-3)"), 70, 185, 7900, 2060, 720, 0.85),
 ]
-ENDS = [(1, ("taşlı kapalı · +2 sarım", "closed & ground · +2 coils")), (2, ("kapalı · +1,5", "closed · +1.5")),
+ENDS = [(1, ("taşlı kapalı · +2 sarım", "closed & ground · +2 coils")),
+        (2, ("kapalı, taşlanmamış · +2", "closed, not ground · +2")),
         (3, ("açık · 0", "open · 0"))]
 NU_CH = [(2, ("2 · bir ucu serbest", "2 · one end free")), (1, ("1 · iki ucu mafsallı", "1 · both ends pinned")),
          (0.7, ("0,7 · bir ucu ankastre", "0.7 · one end fixed")), (0.5, ("0,5 · iki ucu paralel kılavuzlu", "0.5 · both ends guided"))]
@@ -219,12 +220,12 @@ def _spring(v):
     ends = int(round(v["ends"]))
     G *= 1e3
     w = D / d
-    nt = n + {1: 2.0, 2: 1.5, 3: 0.0}[ends]
+    nt = n + {1: 2.0, 2: 2.0, 3: 0.0}[ends]                              # EN 13906-1 soğuk sarım: kapalı uç +2
     k = (w + 0.5) / (w - 0.75)                                            # Bergsträsser
     c = G * d ** 4 / (8 * D ** 3 * n)                                     # N/mm
     Rm = A - B * math.log10(d)
     tzul = 0.5 * Rm
-    Lc = nt * d if ends == 1 else (nt + 1) * d
+    Lc = {1: nt * d, 2: (nt + 1.5) * d, 3: (nt + 1) * d}[ends]       # EN 13906-1 (taşlı / taşlanmamış), açık uç Shigley
     Sa = (0.0015 * D * D / d + 0.1 * d) * n
     Ln = Lc + Sa
     _req(L0 > Lc, f"Serbest boy blok boyundan ({Lc:.1f} mm) büyük olmalı", f"Free length must exceed solid length ({Lc:.1f} mm)")
@@ -284,7 +285,7 @@ SPRING = Calc(
         Out("s2", "s₂", ("çalışma yolu", "working deflection"), "mm", "F₂ / c"),
         Out("L1", "L₁", ("ön yüklü boy", "preloaded length"), "mm", "L₀ − s₁"),
         Out("L2", "L₂", ("çalışma boyu", "working length"), "mm", "L₀ − s₂"),
-        Out("Lc", "L_c", ("blok boyu", "solid length"), "mm", "n_t·d (taşlı)"),
+        Out("Lc", "L_c", ("blok boyu", "solid length"), "mm", "n_t·d (taşlı), (n_t + 1,5)·d (taşlanmamış), (n_t + 1)·d (açık)"),
         Out("Ln", "L_n", ("en küçük çalışma boyu", "minimum working length"), "mm", "L_c + (0,0015·D²/d + 0,1·d)·n"),
         Out("Fc", "F_c", ("blok kuvveti", "solid force"), "N", "c·(L₀ − L_c)"),
         Out("Rm", "R_m", ("tel çekme dayanımı", "wire tensile strength"), "MPa", "A − B·log d"),

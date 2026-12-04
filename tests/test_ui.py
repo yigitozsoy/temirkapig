@@ -68,7 +68,13 @@ def run(check):
     from PyQt6.QtGui import QValidator
     assert nb.validate("2*3 mm", 0)[0] == QValidator.State.Acceptable
     assert nb.validate("2* mm", 0)[0] == QValidator.State.Intermediate
-    assert nb.validate("abc mm", 0)[0] == QValidator.State.Invalid
+    assert nb.validate("abc mm", 0)[0] == QValidator.State.Intermediate      # birim yazılıyor olabilir
+    nb.field_unit = "mm"
+    assert nb.validate("2,5 cm mm", 0)[0] == QValidator.State.Acceptable     # birimli yazım: 2,5 cm = 25 mm
+    assert nb.validate("3 kg mm", 0)[0] == QValidator.State.Intermediate     # uyumsuz birim
+    nb.lineEdit().setText("2,5 cm")
+    nb.interpretText()
+    check("kutu birimli yazım (2,5 cm)", nb.value(), 25)
     nb.lineEdit().setText("2*3+1,5")
     nb.interpretText()
     check("kutu ifade", nb.value(), 7.5)

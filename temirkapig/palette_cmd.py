@@ -255,3 +255,28 @@ class CommandPalette(QFrame):
         self.raise_()
         self.activateWindow()
         self.edit.setFocus()
+
+
+class PickList(CommandPalette):
+    """Aynı görünümde seçim listesi (hesaplar arası aktarım / bağ): boş aramada bütün seçenekler, son kullanılanlara
+    yazılmaz."""
+
+    def refresh(self, text):
+        res = search(self.entries, text, (), limit=200, empty=lambda e: True)
+        self.list.clear()
+        for e in res:
+            it = QListWidgetItem()
+            it.setData(Qt.ItemDataRole.UserRole, e)
+            self.list.addItem(it)
+        if res:
+            self.list.setCurrentRow(0)
+        rows = min(max(len(res), 1), 10)
+        self.list.setFixedHeight(rows * _Delegate.H + 4)
+        self.adjustSize()
+
+    def run(self, e):
+        if e is None:
+            return
+        self.close()
+        if e.run is not None:
+            QTimer.singleShot(0, e.run)
