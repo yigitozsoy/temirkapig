@@ -238,7 +238,7 @@ class Inspector(QFrame):
         lay.addWidget(_divider())
         self.stack = QStackedWidget()
         lay.addWidget(self.stack, 1)
-        self.tabs.currentChanged.connect(self.stack.setCurrentIndex)
+        self.tabs.currentChanged.connect(self._tab)
         foot = QHBoxLayout()
         foot.setContentsMargins(16, 10, 16, 14)
         foot.setSpacing(8)
@@ -270,7 +270,7 @@ class Inspector(QFrame):
         return sc
 
     def build(self, c, values):
-        self.calc = c
+        self.calc, self.result = c, {}
         while self.stack.count():
             w = self.stack.widget(0)
             self.stack.removeWidget(w)
@@ -408,12 +408,29 @@ class Inspector(QFrame):
         lay.addStretch(1)
         self.stack.addWidget(self._scroll(page))
 
+        self.f_vals = {}
+        self.stack.addWidget(QWidget())         # formüller sayfası ilk açılışta kurulur (_formulas)
+        self._f_built = False
+        if self.tabs.currentIndex() == 1:
+            self._formulas()
+        self.stack.setCurrentIndex(self.tabs.currentIndex())
+
+    def _tab(self, i):
+        if i == 1:
+            self._formulas()
+        self.stack.setCurrentIndex(i)
+
+    def _formulas(self):
+        """Formüller sekmesi: hesap değişiminde kurulmaz (her hesapta ~10 ms), sekme ilk açılınca kurulur."""
+        if self._f_built or self.calc is None:
+            return
+        self._f_built = True
+        c = self.calc
         fpage = QWidget()
         fpage.setObjectName("Pane")
         fl = QVBoxLayout(fpage)
         fl.setContentsMargins(16, 14, 12, 14)
         fl.setSpacing(12)
-        self.f_vals = {}
         for o in c.outputs:
             if not o.formula or o.formula in ("girdi", "input"):
                 continue
@@ -427,8 +444,14 @@ class Inspector(QFrame):
             self.f_vals[o.key] = fv
             fl.addLayout(blk)
         fl.addStretch(1)
-        self.stack.addWidget(self._scroll(fpage))
-        self.stack.setCurrentIndex(self.tabs.currentIndex())
+        old = self.stack.widget(1)
+        self.stack.insertWidget(1, self._scroll(fpage))
+        if old is not None:
+            self.stack.removeWidget(old)
+            old.deleteLater()
+        res = getattr(self, "result", None)
+        for k, lb in self.f_vals.items():
+            lb.setText(f"= {c.show(k, res.get(k), is_tr())}" if res else "")
 
     def _group(self, lay, c, which, name, inner, keys):
         """Bölüm: başlıksız ise düz eklenir; başlıklı ise katlanır (durumu tercihlerde)."""
@@ -441,7 +464,8 @@ class Inspector(QFrame):
         gid = f"{c.id}:{which}:{name[0]}"
         closed = set(prefs.get("collapsed") or [])
         head = GroupHead(tr(name), gid not in closed)
-        box.setVisible(gid not in closed)
+        if gid in closed:                       # yalnız gizle: üst öğesiz kutuda setVisible(True) ayrı pencere açar
+            box.hide()
 
         def toggle(on, gid=gid, box=box):
             box.setVisible(on)

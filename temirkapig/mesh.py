@@ -1,6 +1,7 @@
 """Basit katı modeller (numpy): kutu, silindir, boru, koni, ok, prizma, dişli, yay. Y yukarı, birim mm.
 
 Her işlev Mesh döndürür: pos (n, 3) ve nrm (n, 3), üçgen listesi (her üç köşe bir üçgen)."""
+import functools
 import math
 
 import numpy as np
@@ -58,14 +59,16 @@ def rot_z(deg):
 
 
 def _frame(d):
-    """d yönünü z ekseni yapan dönme matrisi (sütunlar u, v, d)."""
-    d = np.asarray(d, float)
-    d = d / (np.linalg.norm(d) or 1)
-    up = np.array([0, 1, 0]) if abs(d[1]) < 0.9 else np.array([1, 0, 0])
-    u = np.cross(up, d)
-    u /= np.linalg.norm(u)
-    v = np.cross(d, u)
-    return np.stack([u, v, d], axis=1)
+    """d yönünü z ekseni yapan dönme matrisi (sütunlar u, v, d). Küçük vektörde numpy yavaş: düz aritmetik."""
+    dx, dy, dz = (float(t) for t in d)
+    n = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+    dx, dy, dz = dx / n, dy / n, dz / n
+    ux, uy, uz = (0.0, 1.0, 0.0) if abs(dy) < 0.9 else (1.0, 0.0, 0.0)
+    ux, uy, uz = uy * dz - uz * dy, uz * dx - ux * dz, ux * dy - uy * dx          # up × d
+    n = math.sqrt(ux * ux + uy * uy + uz * uz)
+    ux, uy, uz = ux / n, uy / n, uz / n
+    vx, vy, vz = dy * uz - dz * uy, dz * ux - dx * uz, dx * uy - dy * ux          # d × u
+    return np.array([[ux, vx, dx], [uy, vy, dy], [uz, vz, dz]])
 
 
 def _quads(a, b, c, d):
@@ -94,25 +97,32 @@ def _close(arr, full):
     return np.concatenate([arr, arr[:1]]) if full else arr
 
 
-def cylinder(p0, p1, r, seg=48, caps=True, a0=0.0, a1=2 * math.pi):
-    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
-    L = np.linalg.norm(p1 - p0)
-    R = _frame(p1 - p0)
+@functools.lru_cache(maxsize=128)
+def _unit_cylinder(seg, caps, a0, a1):
+    """r = 1, L = 1 silindir (z ekseni boyunca): (pos, nrm). cylinder bunu ölçekleyip döndürür (zincirde yüzlerce)."""
     c, full = _ring(1.0, seg, a0, a1)
     c = _close(c, full)
-    b = np.c_[c * r, np.zeros(len(c))]
-    tp = np.c_[c * r, np.full(len(c), L)]
+    b = np.c_[c, np.zeros(len(c))]
+    tp = np.c_[c, np.ones(len(c))]
     nn = np.c_[c, np.zeros(len(c))]
-    pos = _quads(b[:-1], b[1:], tp[1:], tp[:-1])
-    nrm = _quads(nn[:-1], nn[1:], nn[1:], nn[:-1])
-    m = Mesh(pos, nrm)
+    pos = [_quads(b[:-1], b[1:], tp[1:], tp[:-1])]
+    nrm = [_quads(nn[:-1], nn[1:], nn[1:], nn[:-1])]
     if caps:
-        z0 = np.zeros(3)
-        z1 = np.array([0, 0, L])
-        bot = np.stack([np.tile(z0, (len(b) - 1, 1)), b[1:], b[:-1]], axis=1).reshape(-1, 3)
-        top = np.stack([np.tile(z1, (len(b) - 1, 1)), tp[:-1], tp[1:]], axis=1).reshape(-1, 3)
-        m = m + Mesh(bot) + Mesh(top)
-    return m.rotated(R).moved(p0)
+        k = len(b) - 1
+        pos.append(np.stack([np.tile((0.0, 0.0, 0.0), (k, 1)), b[1:], b[:-1]], axis=1).reshape(-1, 3))
+        pos.append(np.stack([np.tile((0.0, 0.0, 1.0), (k, 1)), tp[:-1], tp[1:]], axis=1).reshape(-1, 3))
+        nrm += [np.tile((0.0, 0.0, -1.0), (3 * k, 1)), np.tile((0.0, 0.0, 1.0), (3 * k, 1))]
+    pos, nrm = np.concatenate(pos), np.concatenate(nrm)
+    pos.flags.writeable = nrm.flags.writeable = False
+    return pos, nrm
+
+
+def cylinder(p0, p1, r, seg=48, caps=True, a0=0.0, a1=2 * math.pi):
+    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+    L = float(np.linalg.norm(p1 - p0))
+    R = _frame(p1 - p0)
+    pos, nrm = _unit_cylinder(int(seg), bool(caps), float(a0), float(a1))
+    return Mesh((pos * (r, r, L)) @ R.T + p0, nrm @ R.T)
 
 
 def tube(p0, p1, ro, ri, seg=64, a0=0.0, a1=2 * math.pi):

@@ -1,7 +1,7 @@
 """2B teknik çizim tuvali (Canvas): numaralı balonlar, seçme / üzerine gelme, yakınlaştırma ve kaydırma."""
 import math
 
-from PyQt6.QtCore import QPoint, QPointF, Qt, pyqtSignal
+from PyQt6.QtCore import QPoint, QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QPainter, QTransform
 from PyQt6.QtWidgets import QWidget
 
@@ -77,10 +77,16 @@ class Canvas(QWidget):
         p.resetTransform()
         xf = self._xf()
         show_nums = self.opts.get("numbers", True)
+        items = [(key, xf.map(ctx.parts[key][0]), xf.map(ctx.parts[key][1])) for key in keys if key in ctx.parts]
+        sig = (tuple((k, a.x(), a.y(), b.x(), b.y()) for k, a, b in items),
+               tuple((r.x(), r.y(), r.width(), k) for r, k in ctx.texts), self.width(), self.height())
+        if getattr(self, "_placed", (None,))[0] != sig:          # yalnız çizim / görünüm değişince (üzerine gelme değil)
+            self._placed = (sig, overlay.place_bubbles(items, ctx.texts, 12.0, QRectF(self.rect())))
+        placed = self._placed[1]
         for n, key in enumerate(keys, 1):
             if key not in ctx.parts or not (show_nums or key == self.sel):
                 continue
-            a, b = (xf.map(q) for q in ctx.parts[key])
+            a, b = xf.map(ctx.parts[key][0]), placed.get(key) or xf.map(ctx.parts[key][1])
             self._hits.append((key, b, a))
             overlay.bubble(p, n, a, b, key == self.sel, key == self.hover, cols)
             if key == self.sel:

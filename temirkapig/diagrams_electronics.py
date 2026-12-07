@@ -266,7 +266,7 @@ def led(ctx):
 # ================================================================ gerilim bölücü
 def divider(ctx):
     v, r = ctx.v, ctx.r
-    xs, xr, xl, xo, yt, ym, yb = 90, 260, 370, 470, 110, 290, 480
+    xs, xr, xl, xo, yt, ym, yb = 90, 260, 405, 495, 110, 290, 480       # R₂ yazısı R_L ile çakışmasın
     vsrc(ctx, xs, yt, yb, "Vin")
     ctx.text(xs - 28, (yt + yb) / 2, _lab(ctx, "Vin"), "Vin", "r", 10)
     wire(ctx, [(xs, yt), (xr, yt)])

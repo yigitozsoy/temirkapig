@@ -30,7 +30,7 @@ from PyQt6.QtCore import QMarginsF, QObject, QPointF, QRectF, QSizeF, Qt, QUrl
 from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen,
                          QTextCharFormat, QTextCursor, QTextDocument, QTextFormat, QTextObjectInterface, QTransform)
 
-from . import __version__, diagrams, links, project, units
+from . import __version__, diagrams, links, overlay, project, units
 from . import calc as calcs
 from .calc import checks, groups
 from .calc.base import CalcError, fmt, formula_html
@@ -375,6 +375,7 @@ class _PrintCtx(diagrams.Ctx):
         width = sum((fms if sub else fm).horizontalAdvance(t) for t, sub in runs)
         x0 = pt.x() - {"c": width / 2, "l": 0, "r": width}[align]
         yb = pt.y() + {"c": fm.capHeight() / 2, "t": fm.capHeight(), "b": 0}[valign]
+        self.texts.append((QRectF(x0, yb - fm.capHeight(), width, fm.capHeight() * 1.35), key))
         p.setPen(self.col["hl"] if key is not None and self.on(key) else self.col[color])
         for t, sub in runs:
             p.setFont(fs if sub else f)
@@ -406,10 +407,12 @@ def draw_diagram(p, rect, c, v, r, is_tr=True, dpi=RES, numbers=True):
         pass
     p.setTransform(base)
     if numbers:
+        inv = base.inverted()[0]                     # yazı kutuları aygıt koordinatında, balonlar base içinde
+        items = [(key, xf.map(ctx.parts[key][0]), xf.map(ctx.parts[key][1])) for key in keys if key in ctx.parts]
+        placed = overlay.place_bubbles(items, [(inv.mapRect(r), k) for r, k in ctx.texts], 2.2 * mm, QRectF(rect))
         for n, key in enumerate(keys, 1):
             if key in ctx.parts:
-                a, b = (xf.map(q) for q in ctx.parts[key])
-                _bubble(p, n, a, b, mm, cols)
+                _bubble(p, n, xf.map(ctx.parts[key][0]), placed[key], mm, cols)
     p.restore()
 
 

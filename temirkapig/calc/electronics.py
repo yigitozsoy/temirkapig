@@ -4,7 +4,9 @@ pil ömrü, MOSFET kayıpları.
 
 Standart değer serileri (IEC 60063 E12 / E24 / E96) burada tek yerde: std(x, seri, kip) en yakın / üstteki / alttaki
 standart değeri verir. Girdiler arayüz biriminde (kΩ, nF, mA…) gelir, işlev içinde SI'ya çevrilir."""
+import bisect
 import cmath
+import functools
 import math
 
 from .base import Calc, CalcError, Case, In, Out
@@ -31,18 +33,23 @@ def _r(x):
     return float(f"{x:.4g}")
 
 
+@functools.lru_cache(maxsize=None)
+def _decades(n, d):
+    """d - 1, d, d + 1 onluklarındaki standart değerler, sıralı (std'nin aday listesi; önbellekli)."""
+    return tuple(sorted({_r(b * 10.0 ** k) for k in (d - 1, d, d + 1) for b in SERIES[n]}))
+
+
 def std(x, n=24, mode="near"):
     """x'e karşılık En serisinden standart değer. mode: "near" (logaritmik en yakın), "up" (≥ x), "down" (≤ x)."""
     if not x > 0:
         raise ValueError(x)
-    base = SERIES[int(n)]
-    d = math.floor(math.log10(x))
-    cands = [_r(b * 10.0 ** k) for k in (d - 1, d, d + 1) for b in base]
+    cands = _decades(int(n), math.floor(math.log10(x)))
     if mode == "up":
-        return min(c for c in cands if c >= x * (1 - 1e-9))
+        return cands[bisect.bisect_left(cands, x * (1 - 1e-9))]
     if mode == "down":
-        return max(c for c in cands if c <= x * (1 + 1e-9))
-    return min(cands, key=lambda c: abs(math.log(c / x)))
+        return cands[bisect.bisect_right(cands, x * (1 + 1e-9)) - 1]
+    i = bisect.bisect_left(cands, x)
+    return min(cands[max(i - 1, 0):i + 1], key=lambda c: abs(math.log(c / x)))
 
 
 def values(n, lo=1.0, hi=1e7):

@@ -258,12 +258,13 @@ def _flame(v):
     curve = []
     grid = [0.6 + 0.05 * i for i in range(11)] + [1.15 + 0.1 * i for i in range(9)] + [2.25, 2.5]
     lams = sorted({round(q, 3) for q in grid} | {round(lam, 3)})
-    prev = None
+    prev, ga, gb = None, None, None
     for q in lams:
         try:
-            a, nn = tc.flame(fu, q, Tf, Ta, P, w, equil=True, init=prev)
+            a, nn = tc.flame(fu, q, Tf, Ta, P, w, equil=True, init=prev, guess=ga)
             prev = nn
-            b, _ = tc.flame(fu, q, Tf, Ta, P, w, equil=False)
+            b, _ = tc.flame(fu, q, Tf, Ta, P, w, equil=False, guess=gb)
+            ga, gb = a, b
             curve.append((q, a - K0, b - K0))
         except CalcError:
             continue

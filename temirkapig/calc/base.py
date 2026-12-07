@@ -12,6 +12,26 @@ KINDS = ("num", "text", "table", "matrix")
 MAX_ROWS = 500                   # tablo / matris en çok satır (ve sütun) sayısı
 
 
+def _cap(s, turkish):
+    """İlk harfi büyüt. Simgeyle başlayan adlar (x yönünde, p₁'de, a₀, s₁→s₂), kısaltmalar (pH) ve "von Mises"
+    olduğu gibi kalır; Türkçede i → İ."""
+    if not s or not s[0].islower():
+        return s
+    w = s.split(" ", 1)[0]
+    if len(w) == 1 or not w.isalpha() or any(ch.isupper() for ch in w) or w in ("von", "de", "van"):
+        return s
+    if turkish and s[0] in "iı":
+        return ("İ" if s[0] == "i" else "I") + s[1:]
+    return s[0].upper() + s[1:]
+
+
+def cap_name(name):
+    """(TR, EN) görünen ad: ikisinin de ilk harfi büyük."""
+    if isinstance(name, tuple) and len(name) == 2 and all(isinstance(x, str) for x in name):
+        return (_cap(name[0], True), _cap(name[1], False))
+    return name
+
+
 class CalcError(ValueError):
     """Girdiler fiziksel olarak anlamsız (ör. TH <= TL); mesaj (Türkçe, English)."""
 
@@ -25,6 +45,7 @@ DISPLAY = None       # units.install(): (birim, değer) -> (değer, birim); sonu
 
 @dataclass
 class In:
+    """name ilk harfi büyük olarak tutulur (cap_name): eski dersler küçük harfle yazılmıştı, arayüz tek biçim görsün."""
     key: str
     sym: str
     name: tuple
@@ -38,6 +59,9 @@ class In:
     show: object = None          # show(v) -> bool: girdi yalnız bu koşulda görünür (ör. kesit tipine göre ölçüler)
     kind: str = "num"            # "num" sayı · "text" ifade / metin (str) · "table" veri tablosu · "matrix" matris
     cols: tuple = ()             # tablo sütun başlıkları (sembol), ör. ("x", "y"); boşsa sütun sayısı serbest
+
+    def __post_init__(self):
+        self.name = cap_name(self.name)
 
     def coerce(self, x):
         """Kayıttan / dosyadan / arayüzden gelen değeri girdinin türüne çevirir; olmuyorsa ValueError / TypeError.
@@ -102,6 +126,9 @@ class Out:
     unit: str = ""
     formula: str = ""
 
+    def __post_init__(self):
+        self.name = cap_name(self.name)
+
 
 @dataclass
 class Calc:
@@ -114,6 +141,9 @@ class Calc:
     fn: object = None
     refs: tuple = field(default_factory=tuple)
     parts: list = field(default_factory=list)   # [(anahtar, (TR, EN)), ...]: numaralı parça adları (3B, ağaç)
+
+    def __post_init__(self):
+        self.parts = [(k, cap_name(n)) for k, n in self.parts]
 
     def part_name(self, key):
         return next((n for k, n in self.parts if k == key), None)

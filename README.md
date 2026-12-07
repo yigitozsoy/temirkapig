@@ -32,7 +32,7 @@ durumu yan yana karşılaştırabilir, hesabı çizimi ve formülleriyle PDF rap
 
 tamga uygulama ailesinin bir üyesi: tema, vurgu rengi ve dil tamga'dan ortak ayarlanır.
 
-## Hesaplar (0.7)
+## Hesaplar (4.1)
 
 | Ders | Hesap |
 |---|---|

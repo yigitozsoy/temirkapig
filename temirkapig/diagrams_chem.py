@@ -154,8 +154,9 @@ def flame_temp(ctx):
     k = len(curve) * 3 // 4
     ctx.text(X(curve[k][0]) + 6, Y(curve[k][2]) - 14, _tr(ctx, "tam yanma", "complete"), "Tc", "l", 9)
     ctx.text(X(curve[k][0]) - 6, Y(curve[k][1]) + 16, _tr(ctx, "denge", "equilibrium"), "Tad", "r", 9, "ink")
-    ctx.part("Tc", X(curve[k][0]), Y(curve[k][2]), X(curve[k][0]) + 26, Y(curve[k][2]) - 40)
-    ctx.part("Tad", X(curve[k - 1][0]), Y(curve[k - 1][1]), X(curve[k - 1][0]) - 20, Y(curve[k - 1][1]) + 46)
+    # balonlar yazının ters yanında (tam yanma sağda yazılı → balon sol üstte; denge solda → balon sağ altta)
+    ctx.part("Tc", X(curve[k][0]), Y(curve[k][2]), X(curve[k][0]) - 12, Y(curve[k][2]) - 44)
+    ctx.part("Tad", X(curve[k][0]), Y(curve[k][1]), X(curve[k][0]) + 30, Y(curve[k][1]) + 58)
     lam = v["lam"]
     lx = X(lam)
     ctx.line(lx, gy0, lx, gy1, "lam", "dim", style=DASH)
@@ -192,9 +193,14 @@ def flame_temp(ctx):
             ctx.rect(bx0, y + 2, Xl(x) - bx0, 20, key, "line", "bg2")
         txt = _tr(ctx, "yok", "none") if x <= 0 else f"{_f(ctx, 1e6 * x, 3)} ppm" if x < 1e-3 else f"%{_f(ctx, 100 * x, 3)}" if ctx.is_tr else \
             f"{_f(ctx, 100 * x, 3)} %"
-        ctx.text(min(max(Xl(max(x, 1e-6)), bx0) + 6, bx1 - 70), y + 12, txt, key, "l", 8.5)
-        if key:
-            ctx.part(key, bx0 + 4, y + 12, bx0 - 50, y + 12 - 0.01)
+        xe = max(Xl(max(x, 1e-6)), bx0)
+        if xe + 6 > bx1 - 70:       # uzun çubuk: değer çubuğun içinde, sağa yaslı (kenar çizgisi yazıyı kesmesin)
+            ctx.text(xe - 6, y + 12, txt, key, "r", 8.5)
+        else:
+            ctx.text(xe + 6, y + 12, txt, key, "l", 8.5)
+        if key:                     # balon tür adının solunda: çizgi adın üstünden geçmesin
+            ax = bx0 - 18 - 9 * len(tc.pretty(s))
+            ctx.part(key, ax, y + 12, ax - 22, y + 12 - 0.01)
     ctx.text(620, 590, f"P = {_f(ctx, v['P'])} kPa · T_yakıt = {_f(ctx, v['Tf'])} °C · T_hava = {_f(ctx, v['Ta'])} °C"
              if ctx.is_tr else f"P = {_f(ctx, v['P'], 4)} kPa · T_fuel = {_f(ctx, v['Tf'])} °C · T_air = "
                                f"{_f(ctx, v['Ta'])} °C", None, "l", 9)

@@ -473,15 +473,24 @@ def reactant_h(fuel, burn_, T_fuel, T_air):
     return fuel.h(T_fuel) + mix_h(burn_.air, T_air)
 
 
-def flame(fuel, lam, T_fuel, T_air, P, w_air=0.0, equil=True, init=None):
+def _bracket(f, guess, span=250.0):
+    """guess çevresinde işaret değiştiren dar aralık (eğri taramasında komşu λ'nın sıcaklığı); bulunamazsa tüm aralık."""
+    if guess:
+        lo, hi = max(250.0, guess - span), min(5500.0, guess + span)
+        if f(lo) <= 0 <= f(hi):
+            return lo, hi
+    return 250.0, 5500.0
+
+
+def flame(fuel, lam, T_fuel, T_air, P, w_air=0.0, equil=True, init=None, guess=None):
     """Adyabatik alev sıcaklığı (K) ve ürün bileşimi {tür: kmol / kg yakıt}. equil=False: tam yanma (λ < 1'de
-    su gazı dengesi alev sıcaklığında)."""
+    su gazı dengesi alev sıcaklığında). guess: beklenen sıcaklık (K), kök aralığını daraltır."""
     B = burn(fuel, lam, w_air)
     H0 = reactant_h(fuel, B, T_fuel, T_air)
     if not equil:
         def g(T):
             return mix_h(burn(fuel, lam, w_air, T).prod, T) - H0
-        T = _root(g, 250.0, 5500.0)
+        T = _root(g, *_bracket(g, guess))
         return T, burn(fuel, lam, w_air, T).prod
     b = elements(B.prod)
     state = {"n": init}
@@ -490,7 +499,7 @@ def flame(fuel, lam, T_fuel, T_air, P, w_air=0.0, equil=True, init=None):
         n = equilibrium(b, T, P, init=state["n"])
         state["n"] = n
         return mix_h(n, T) - H0
-    T = _root(f, 250.0, 5500.0)
+    T = _root(f, *_bracket(f, guess))
     return T, equilibrium(b, T, P, init=state["n"])
 
 

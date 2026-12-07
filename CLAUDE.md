@@ -17,12 +17,14 @@ görünmesin, derleme/commit/push yalnızca istenince) kamug'un CLAUDE.md'siyle 
 ```
 main.py                  kaynaktan başlatıcı
 temirkapig/app.py        tek örnek (QLocalServer "temirkapig-<kullanıcı>"), tamga_sync kurulumu
+temirkapig/config.py     tercihler (prefs): set / update diske 400 ms gecikmeyle toplu yazar (ortak tamga anahtarları ve olay
+                         döngüsü yokken hemen); çıkışta flush. Diskten hemen okuyan kod önce prefs.flush() çağırmalı
 temirkapig/window.py     araç çubuğu, solda ders / hesap / parça ağacı, ortada 3B görünüm ya da 2B çizim, sağda inceleme paneli
                          (girdiler + sonuçlar Calc tanımından kendiliğinden kurulur), altta patlatma / bakış / durum çubuğu.
                          Üç bölüm: Makine / Elektrik Elektronik / Devre (calc.SECTION, calc.modules_in); ağaç yalnız geçerli
                          bölümün modüllerini gösterir, show_calc(cid) gerekirse bölümü değiştirir, bölüm başına son hesap
                          prefs "sec_last". 3B sahnesi olmayan hesapta (scene3d.has) 2B'ye düşer. Parçaları:
-temirkapig/inspector.py  sağ panel: Inspector (girdi formu, mark_links), Row (sonuç satırı: gösterim birimi, aktar / bağla
+temirkapig/inspector.py  sağ panel: Inspector (girdi formu, mark_links; Formüller sekmesi ilk açılınca kurulur), Row (sonuç satırı: gösterim birimi, aktar / bağla
                          menüsü), Verdict (uygunluk özeti), GroupHead (katlanır bölüm başlığı)
 temirkapig/canvas.py     2B çizim tuvali (Canvas: balonlar, seçme, yakınlaştırma / kaydırma)
 temirkapig/ui_common.py  ortak küçük parçalar: PREFIX, code(c), _label, _icon_btn, _tip, ElideLabel, _defn, _clear
@@ -86,8 +88,11 @@ temirkapig/report.py     PDF hesap / proje raporu ve CSV (QTextDocument + QPdfWr
                          penceresi ilerleme + Vazgeç (Cancelled). 3B resim görünüm gizliyken de alınır (viewer3d
                          _make_current: QOffscreenSurface), GL bağlamı hiç kurulmadıysa 3B geçici gösterilir
 temirkapig/report_ui.py  rapor penceresi: başlık bloğu (prefs "report_meta", tarih hariç), içerik seçenekleri, önizleme, CSV
-temirkapig/overlay.py    2B ve 3B ortak işaretler: numaralı balon, seçili parçanın büyük etiketi, ölçü çizgisi, alt simgeli yazı
-temirkapig/calc/base.py  In / Out / Calc / CalcError / Case, fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ);
+temirkapig/overlay.py    2B ve 3B ortak işaretler: numaralı balon, seçili parçanın büyük etiketi, ölçü çizgisi, alt simgeli yazı;
+                         place_bubbles: 2B balonu yazı / başka balon / bağlantı noktası üstündeyse bağlantı noktası çevresinde
+                         boş yere alır (Ctx.texts yazı kutularını tutar; tuval ve PDF raporu kullanır)
+temirkapig/calc/base.py  In / Out / Calc / CalcError / Case (In / Out adları ve Calc.parts cap_name ile ilk harfi büyük tutulur:
+                         tanımda küçük yazılabilir), fmt (TR'de ondalık virgül, 4 anlamlı basamak, aşırı değerde m·10ⁿ);
                          Calc.show metin (TR, EN) sonuca birim eklemez
 temirkapig/calc/cases.py doğrulama örnekleri (0.6 hesapları): Case(calc, title, inputs, expect, tol, source); kaynak zorunlu
                          (kitap örneği, standart tablosu ya da modülü çağırmadan elle hesap). 0.7 modülleri kendi CASES'ini tutar

@@ -1,4 +1,5 @@
 """Yollar ve temir kapıg tercihleri (%LOCALAPPDATA%\\temirkapig\\preferences.json)."""
+import atexit
 import json
 import os
 import sys
@@ -64,6 +65,8 @@ class Prefs:
         self.path = path
         self.data = dict(DEFAULTS)
         self._lock = threading.Lock()
+        self._timer = None              # geciktirilmiş kayıt (save)
+        self._pending = False
         self.data.update(read_json(path) or {})
 
     def get(self, key, default=None):
@@ -75,13 +78,40 @@ class Prefs:
         if self.data.get(key) == value:
             return
         self.data[key] = value
-        self.save()
+        self.save(now=key in SHARED)
 
     def update(self, values):
         self.data.update(values)
-        self.save()
+        self.save(now=bool(SHARED & values.keys()))
 
-    def save(self):
+    def save(self, now=False):
+        """Diske yazar. Sık değişen anahtarlar (girdiler, son hesap) SAVE_DELAY ms toplanıp tek seferde yazılır;
+        ortak tamga anahtarları (tema, dil) ve olay döngüsü yokken hemen. Çıkışta flush() bekleyeni yazar."""
+        if not now and SAVE_DELAY:
+            from PyQt6.QtCore import QCoreApplication, QThread, QTimer
+            app = QCoreApplication.instance()
+            if app is not None and QThread.currentThread() is app.thread():     # zamanlayıcı yalnız ana iş parçacığında
+                if self._timer is None:
+                    self._timer = QTimer()
+                    self._timer.setSingleShot(True)
+                    self._timer.setInterval(SAVE_DELAY)
+                    self._timer.timeout.connect(self.flush)
+                    app.aboutToQuit.connect(self.flush)
+                self._pending = True
+                self._timer.start()
+                return
+        self._pending = True
+        self.flush()
+
+    def flush(self):
+        if not self._pending:
+            return
+        self._pending = False
+        if self._timer is not None:
+            try:
+                self._timer.stop()
+            except RuntimeError:            # çıkışta (atexit) Qt nesnesi silinmiş olabilir
+                self._timer = None
         with self._lock:
             try:
                 write_json(self.path, self.data)
@@ -89,4 +119,7 @@ class Prefs:
                 pass
 
 
+SHARED = {"theme", "dark_variant", "light_variant", "accent", "language"}     # tamga_sync.SHARED
+SAVE_DELAY = 400
 prefs = Prefs()
+atexit.register(prefs.flush)

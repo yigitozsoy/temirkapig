@@ -18,6 +18,7 @@ class Ctx:
     def __init__(self, p, calc, v, r, sel, opts, col, is_tr=True):
         self.p, self.calc, self.v, self.r, self.sel, self.opts, self.col, self.is_tr = p, calc, v, r, sel, opts, col, is_tr
         self.parts = {}
+        self.texts = []             # [(QRectF aygıt koordinatında, anahtar)]: balon yerleşimi yazıdan kaçınsın
         self.units = {i.key: i.unit for i in calc.inputs}
         self.units.update({o.key: o.unit for o in calc.outputs})
         self.syms = {i.key: i.sym for i in calc.inputs}
@@ -146,6 +147,7 @@ class Ctx:
         width = sum((fms if sub else fm).horizontalAdvance(t) for t, sub in runs)
         x0 = pt.x() - {"c": width / 2, "l": 0, "r": width}[align]
         yb = pt.y() + {"c": fm.capHeight() / 2, "t": fm.capHeight(), "b": 0}[valign]
+        self.texts.append((QRectF(x0, yb - fm.capHeight(), width, fm.capHeight() * 1.35), key))
         p.setPen(self.col["hl"] if key is not None and self.on(key) else self.col[color])
         for t, sub in runs:
             p.setFont(fs if sub else f)

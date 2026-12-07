@@ -180,3 +180,88 @@ def layout_bubbles(anchors, center, W, H, dist=62, margin=22):
         if not moved:
             break
     return out
+
+
+# ------------------------------------------------------------------ 2B balon yerleşimi
+def _circ_hit(x, y, r, rc):
+    nx = min(max(x, rc[0]), rc[2])
+    ny = min(max(y, rc[1]), rc[3])
+    return (x - nx) ** 2 + (y - ny) ** 2 < r * r
+
+
+def _seg_hit(x1, y1, x2, y2, rc):
+    """Doğru parçası dikdörtgene giriyor mu (Liang–Barsky)."""
+    dx, dy = x2 - x1, y2 - y1
+    t0, t1 = 0.0, 1.0
+    for p_, q_ in ((-dx, x1 - rc[0]), (dx, rc[2] - x1), (-dy, y1 - rc[1]), (dy, rc[3] - y1)):
+        if p_ == 0:
+            if q_ < 0:
+                return False
+            continue
+        t = q_ / p_
+        if p_ < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return False
+    return True
+
+
+_STEPS = [s * d for d in range(20, 181, 20) for s in (1, -1)][:-1]
+
+
+def place_bubbles(items, texts, rad=12.0, bounds=None):
+    """2B çizimde numaralı balonların yeri: yazının, başka balonun ya da başka bağlantı noktasının üstüne düşen
+    balon, bağlantı noktası (a) çevresinde döndürülüp / uzatılıp ilk boş yere alınır; bağlantı çizgisi başka
+    yazının üstünden geçmesin diye de (daha az öncelikle) aranır. items: [(anahtar, a, b)] (QPointF, aygıt),
+    texts: [(QRectF, anahtar)], bounds: QRectF ya da None. Dönüş {anahtar: b}."""
+    tr = [((r.left(), r.top(), r.right(), r.bottom()), k) for r, k in texts if r.width() > 0]
+    trs = [((l + 2, t + 2, r - 2, b - 2), k) for (l, t, r, b), k in tr]
+    anchors = [(key, a.x(), a.y()) for key, a, _b in items]
+    bx = None if bounds is None else (bounds.left() + rad, bounds.top() + rad, bounds.right() - rad, bounds.bottom() - rad)
+    gap2 = (2 * rad + 3) ** 2
+    placed, out = [], {}
+
+    def cost(key, ax, ay, x, y):
+        c = 0
+        for rc, _k in tr:
+            if _circ_hit(x, y, rad + 1.5, rc):
+                c += 100
+        for px, py in placed:
+            if (x - px) ** 2 + (y - py) ** 2 < gap2:
+                c += 60
+        for k2, qx, qy in anchors:
+            if k2 != key and (x - qx) ** 2 + (y - qy) ** 2 < (rad + 3) ** 2:
+                c += 40
+        if bx is not None and not (bx[0] <= x <= bx[2] and bx[1] <= y <= bx[3]):
+            c += 80
+        dx, dy = ax - x, ay - y
+        ln = math.hypot(dx, dy)
+        if ln > rad + 4:
+            sx, sy = x + dx * rad / ln, y + dy * rad / ln
+            ex, ey = ax - dx * 3 / ln, ay - dy * 3 / ln
+            for rc, k in trs:
+                if k != key and _seg_hit(sx, sy, ex, ey, rc):
+                    c += 5
+        return c
+
+    for key, a, b in items:
+        ax, ay, x, y = a.x(), a.y(), b.x(), b.y()
+        best, bxy = cost(key, ax, ay, x, y), (x, y)
+        if best >= 5:
+            dx, dy = x - ax, y - ay
+            L = max(math.hypot(dx, dy), 2.4 * rad)
+            ang = math.atan2(dy, dx) if (dx or dy) else -math.pi / 4
+            for dev in _STEPS:
+                for f in (1.0, 1.35, 0.8, 1.7):
+                    q = ang + math.radians(dev)
+                    cx, cy = ax + L * f * math.cos(q), ay + L * f * math.sin(q)
+                    sc = cost(key, ax, ay, cx, cy) + abs(dev) / 20 + abs(f - 1) * 2
+                    if sc < best:
+                        best, bxy = sc, (cx, cy)
+                if best <= abs(dev) / 20 + 1:        # sonraki açılar en az bu kadar ceza alır
+                    break
+        placed.append(bxy)
+        out[key] = QPointF(*bxy)
+    return out
